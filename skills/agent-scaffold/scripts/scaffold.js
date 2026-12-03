@@ -10,6 +10,7 @@
  *   node scaffold.js fill    <template> <repo> [--vars KEY=value ...]
  *   node scaffold.js write   <repo> <relative-target> --from <file> [--force] [--dry-run]
  *   node scaffold.js report  <repo>
+ *   node scaffold.js quality <repo>
  *
  * No-clobber rule: an existing target is never overwritten unless --force; the new
  * content is written beside it as <name>.generated.<ext>. settings.json is the one
@@ -27,6 +28,42 @@ const IGNORE_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage'
 
 const FE_DEPS = ['@angular/core', 'react', 'vue', 'svelte', 'next', 'nuxt', '@sveltejs/kit', 'solid-js', 'preact'];
 const BE_DEPS = ['express', '@nestjs/core', 'fastify', 'koa', '@hapi/hapi', 'hono', 'mongoose', 'prisma', '@prisma/client', 'sequelize', 'typeorm', 'knex', 'pg', 'mysql2'];
+
+// Quality gates are package scripts, listed in the order they should run; the first script name found wins.
+const GATE_SCRIPTS = [
+  { gate: 'lint', names: ['lint', 'lint:check', 'eslint'] },
+  { gate: 'format', names: ['format:check', 'prettier:check', 'fmt:check', 'format', 'prettier', 'fmt'] },
+  { gate: 'typecheck', names: ['typecheck', 'type-check', 'check-types', 'tsc', 'types'] },
+  { gate: 'test', names: ['test', 'test:unit', 'test:ci'] },
+  { gate: 'build', names: ['build'] },
+];
+
+// A quality tool counts when its dependency, its config file, or its package.json key is present.
+const QUALITY_TOOLS = [
+  { name: 'ESLint', deps: ['eslint'], key: 'eslintConfig', files: ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.ts', '.eslintrc.json', '.eslintrc.js', '.eslintrc.cjs', '.eslintrc.yml', '.eslintrc.yaml', '.eslintrc'] },
+  { name: 'Prettier', deps: ['prettier'], key: 'prettier', files: ['.prettierrc', '.prettierrc.json', '.prettierrc.js', '.prettierrc.cjs', '.prettierrc.yml', '.prettierrc.yaml', 'prettier.config.js', 'prettier.config.cjs', 'prettier.config.mjs'] },
+  { name: 'Biome', deps: ['@biomejs/biome'], files: ['biome.json', 'biome.jsonc'] },
+  { name: 'TypeScript', deps: ['typescript'], files: ['tsconfig.json'] },
+  { name: 'Stylelint', deps: ['stylelint'], key: 'stylelint', files: ['.stylelintrc.json', '.stylelintrc', 'stylelint.config.js'] },
+  { name: 'Jest', deps: ['jest'], key: 'jest', files: ['jest.config.js', 'jest.config.ts', 'jest.config.cjs', 'jest.config.mjs', 'jest.config.json'] },
+  { name: 'Vitest', deps: ['vitest'], files: ['vitest.config.ts', 'vitest.config.js', 'vitest.config.mts'] },
+  { name: 'Mocha', deps: ['mocha'], key: 'mocha', files: ['.mocharc.json', '.mocharc.js', '.mocharc.cjs', '.mocharc.yml'] },
+  { name: 'Karma', deps: ['karma'], files: ['karma.conf.js'] },
+  { name: 'Playwright', deps: ['@playwright/test'], files: ['playwright.config.ts', 'playwright.config.js'] },
+  { name: 'Cypress', deps: ['cypress'], files: ['cypress.config.ts', 'cypress.config.js'] },
+  { name: 'Husky', deps: ['husky'], files: ['.husky'] },
+  { name: 'lint-staged', deps: ['lint-staged'], key: 'lint-staged', files: ['.lintstagedrc', '.lintstagedrc.json', 'lint-staged.config.js'] },
+  { name: 'commitlint', deps: ['@commitlint/cli'], key: 'commitlint', files: ['commitlint.config.js', '.commitlintrc.json'] },
+  { name: 'EditorConfig', deps: [], files: ['.editorconfig'] },
+  { name: 'pre-commit', deps: [], files: ['.pre-commit-config.yaml'] },
+  { name: 'Ruff', deps: [], files: ['ruff.toml', '.ruff.toml'] },
+  { name: 'Flake8', deps: [], files: ['.flake8'] },
+  { name: 'pytest', deps: [], files: ['pytest.ini', 'conftest.py'] },
+  { name: 'golangci-lint', deps: [], files: ['.golangci.yml', '.golangci.yaml'] },
+  { name: 'RuboCop', deps: [], files: ['.rubocop.yml'] },
+  { name: 'PHPUnit', deps: [], files: ['phpunit.xml', 'phpunit.xml.dist'] },
+];
+const CI_CONFIGS = ['.gitlab-ci.yml', 'azure-pipelines.yml', 'Jenkinsfile', '.circleci/config.yml', 'bitbucket-pipelines.yml'];
 
 function parseArgs(argv) {
   const out = { _: [], tools: 'both', force: false, dryRun: false, vars: {}, from: '' };
@@ -127,7 +164,7 @@ function packageInfo(dir) {
   const pkg = readJson(path.join(dir, 'package.json'));
   if (!pkg) return null;
   const deps = Object.assign({}, pkg.dependencies || {}, pkg.devDependencies || {});
-  return Object.assign({ dir, name: pkg.name || path.basename(dir), scripts: pkg.scripts || {}, deps }, detectKind(deps));
+  return Object.assign({ dir, name: pkg.name || path.basename(dir), scripts: pkg.scripts || {}, deps, keys: Object.keys(pkg) }, detectKind(deps));
 }
 
 function findPackages(root) {
@@ -269,6 +306,56 @@ function envVarNames(root) {
   return Array.from(names).sort();
 }
 
+// Facts for the code-quality skill: runnable gates per package, tools with their config, CI files.
+function qualityFacts(root, pkgs, pm) {
+  const gates = [];
+  for (const p of pkgs) {
+    for (const g of GATE_SCRIPTS) {
+      // The npm-init stub ("no test specified") is not a real gate.
+      const script = g.names.find((n) => p.scripts[n] && !/no test specified/i.test(p.scripts[n]));
+      if (script) gates.push({ dir: rel(root, p.dir) || '.', gate: g.gate, command: (pm || 'npm') + (script === 'test' ? ' test' : ' run ' + script), runs: p.scripts[script] });
+    }
+  }
+  const dirs = [root].concat(pkgs.map((p) => p.dir).filter((d) => d !== root));
+  const tools = [];
+  for (const t of QUALITY_TOOLS) {
+    let config = '';
+    for (const d of dirs) {
+      const hit = t.files.find((f) => exists(path.join(d, f)));
+      if (hit) {
+        config = rel(root, path.join(d, hit));
+        break;
+      }
+    }
+    const keyed = t.key ? pkgs.find((p) => p.keys.includes(t.key)) : null;
+    if (!config && keyed) config = rel(root, path.join(keyed.dir, 'package.json')) + '#' + t.key;
+    if (config || pkgs.some((p) => t.deps.some((n) => p.deps[n] !== undefined))) tools.push({ name: t.name, config });
+  }
+  const ci = CI_CONFIGS.filter((f) => exists(path.join(root, f)));
+  try {
+    for (const f of fs.readdirSync(path.join(root, '.github', 'workflows')).sort()) {
+      if (/\.ya?ml$/i.test(f)) ci.push('.github/workflows/' + f);
+    }
+  } catch (e) {
+    // No workflows directory.
+  }
+  return { gates, tools, ci: ci.slice(0, 8) };
+}
+
+// Light read for the plugin's own code-quality skill: the gates plus the tailored skill when the repo has one.
+function quality(root) {
+  const pkgs = findPackages(root);
+  const pm = packageManager(root);
+  const tailored = '.claude/skills/code-quality/SKILL.md';
+  return Object.assign({
+    root: root.replace(/\\/g, '/'),
+    projectName: pkgs[0] ? pkgs[0].name : path.basename(root),
+    packageManager: pm,
+    otherManifests: otherManifests(root),
+    tailoredSkill: exists(path.join(root, tailored)) ? tailored : '',
+  }, qualityFacts(root, pkgs, pm));
+}
+
 function targetSpecs(root, tools, kind, force) {
   const wantClaude = tools === 'both' || tools === 'claude';
   const wantCopilot = tools === 'both' || tools === 'copilot';
@@ -295,6 +382,7 @@ function targetSpecs(root, tools, kind, force) {
   add('.github/hooks/agent-guard.json', 'copilot', wantCopilot);
   add('.claude/skills/frontend-skills/SKILL.md', 'shared', kind === 'frontend' || kind === 'fullstack');
   add('.claude/skills/backend-skills/SKILL.md', 'shared', kind === 'backend' || kind === 'fullstack');
+  add('.claude/skills/code-quality/SKILL.md', 'shared');
   add('.claude/agents/git-reconciler.md', 'claude', wantClaude);
   add('.github/agents/git-reconciler.agent.md', 'copilot', wantCopilot);
   return specs;
@@ -320,6 +408,7 @@ function detect(root, args) {
     repoAllowlist: git.remotes.length ? git.remotes.join(', ') : '<REPO_ALLOWLIST>',
     registryHost: registryHost(root),
     testCommand: testCmd,
+    quality: qualityFacts(root, pkgs, pm),
     date: today,
     envVarNames: envVarNames(root),
     docs: docCandidates(root),
@@ -418,8 +507,17 @@ function mechanicalVars(d, overrides) {
   const skillsList = [];
   if (d.kind === 'frontend' || d.kind === 'fullstack') skillsList.push('- `.claude/skills/frontend-skills/SKILL.md` - how to add components, pages, services, forms in this repo.');
   if (d.kind === 'backend' || d.kind === 'fullstack') skillsList.push('- `.claude/skills/backend-skills/SKILL.md` - how to add models, services, controllers, routes in this repo.');
+  skillsList.push('- `.claude/skills/code-quality/SKILL.md` - quality gates (lint, format, typecheck, test, build), review checklist and refactor rules for this repo.');
   const pm = d.packageManager || 'npm';
   const scripts = d.packages[0] ? Object.entries(d.packages[0].scripts).map((kv) => pm + ' run ' + kv[0] + '    # ' + kv[1]).join('\n') : '';
+  // Gates grouped by package; the directory heading only appears when more than one package has gates.
+  const q = d.quality;
+  const manyDirs = new Set(q.gates.map((g) => g.dir)).size > 1;
+  const gateLines = [];
+  q.gates.forEach((g, i) => {
+    if (manyDirs && (i === 0 || q.gates[i - 1].dir !== g.dir)) gateLines.push('# in ' + (g.dir === '.' ? 'the repo root' : g.dir));
+    gateLines.push(g.command + '    # ' + g.gate + ': ' + g.runs);
+  });
   return Object.assign({
     PROJECT_NAME: d.projectName,
     PROJECT_KIND: d.kind,
@@ -431,6 +529,9 @@ function mechanicalVars(d, overrides) {
     PACKAGE_MANAGER: pm,
     SCRIPTS: scripts,
     ENV_VARS: d.envVarNames.length ? d.envVarNames.map((n) => '- `' + n + '`').join('\n') : '- (none detected)',
+    QUALITY_GATES: gateLines.length ? gateLines.join('\n') : '# none detected - add the lint, format, typecheck, test and build commands this repo uses',
+    QUALITY_TOOLS: q.tools.length ? q.tools.map((t) => '- ' + t.name + ': ' + (t.config ? '`' + t.config + '`' : 'dependency only, no config file found')).join('\n') : '- (none detected)',
+    CI_FILES: q.ci.length ? q.ci.map((f) => '- `' + f + '`').join('\n') : '- (none detected)',
     RULES_IMPORTS: ['@.claude/rules/tech-stack.md', '@.claude/rules/requirements.md'].join('\n'),
     SKILLS_LIST: skillsList.join('\n') || '- (none generated)',
     AGENTS_LIST: '- `git-reconciler` - merge conflicts, diverged branches, PR mergeability via git + gh. Claude: `.claude/agents/git-reconciler.md`; Copilot: `.github/agents/git-reconciler.agent.md`.',
@@ -531,8 +632,10 @@ function main() {
       process.stdout.write(JSON.stringify(write(resolveRoot(args._[1]), args._[2], args), null, 2) + '\n');
     } else if (cmd === 'report') {
       process.stdout.write(report(resolveRoot(args._[1]), args) + '\n');
+    } else if (cmd === 'quality') {
+      process.stdout.write(JSON.stringify(quality(resolveRoot(args._[1])), null, 2) + '\n');
     } else {
-      process.stderr.write('usage: scaffold.js <detect|hooks|agents|mirror|fill|write|report> ... (see file header)\n');
+      process.stderr.write('usage: scaffold.js <detect|hooks|agents|mirror|fill|write|report|quality> ... (see file header)\n');
       process.exit(1);
     }
   } catch (e) {

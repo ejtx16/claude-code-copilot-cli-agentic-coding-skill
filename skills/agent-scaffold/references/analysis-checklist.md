@@ -1,6 +1,6 @@
 # Analysis checklist
 
-What to read to fill each template, with read budgets. Use the `detect` JSON first; open files only for what it cannot tell you. Total budget about 25 reads; use greps and heading extraction instead of whole-file reads where possible.
+What to read to fill each template, with read budgets. Use the `detect` JSON first; open files only for what it cannot tell you. Total budget about 28 reads; use greps and heading extraction instead of whole-file reads where possible.
 
 ## tech-stack.md (3-5 reads)
 
@@ -37,6 +37,19 @@ Mark anything that only exists in code as "(inferred from code)". Put contradict
 ## frontend-skills / backend-skills (reuse the reads above)
 
 Each recipe = path convention + registration step + one snippet. Take the snippets from the same files used for design-notes; do not read new ones unless a layer was empty. Include the exact test and lint commands from `scripts`.
+
+## code-quality (2-4 reads)
+
+| Need | Source |
+| --- | --- |
+| Gates and their order | `quality.gates` from detect (already in `{{QUALITY_GATES}}`); the first file in `quality.ci` for the order CI runs them |
+| Rules that matter | the config files in `quality.tools` (lint rules, formatter options, compiler `strict` flags, coverage threshold); read the config, do not recite tool defaults |
+| One-file and auto-fix variants | the script bodies in `quality.gates[].runs` (for example `eslint .` becomes `eslint <path> --fix`); only list a variant the tool really supports |
+| Conventions | the files already read for design-notes (naming, error handling, logging, async style) plus one test file from `layers.*.tests` |
+| Size limits | lint rules such as `max-lines`, `complexity`, `max-params`, `max-depth` when configured; otherwise "not enforced" |
+| Non-Node stacks | `otherManifests` plus the tool configs detect found (`ruff.toml`, `.golangci.yml`, `phpunit.xml`) |
+
+A repo with no linter, formatter or tests still gets the skill: say "none" in the gates table and keep the review checklist.
 
 ## AGENTS.md project section (0-1 reads)
 

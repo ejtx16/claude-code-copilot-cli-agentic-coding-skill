@@ -1,12 +1,12 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "agent-scaffold-local",
-  "description": "Local marketplace exposing the agent-scaffold plugin.",
+  "name": "ai-kit",
+  "description": "Marketplace exposing the ai-kit plugin.",
   "owner": { "name": "James Tomes Platino" },
   "plugins": [
     {
-      "name": "agent-scaffold",
-      "description": "Scaffold instructions, guard hooks, skills, sub-agents and CLAUDE.md/AGENTS.md for Claude Code and Copilot CLI.",
+      "name": "ai-kit",
+      "description": "Agent skills for Claude Code and GitHub Copilot: agent-scaffold (repo bootstrap with guard hooks, skills, sub-agents, CLAUDE.md/AGENTS.md) and code-quality (quality gates and change review).",
       "source": "./",
       "category": "productivity"
     }

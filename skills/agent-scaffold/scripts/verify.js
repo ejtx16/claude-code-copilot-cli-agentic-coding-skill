@@ -3,7 +3,7 @@
  * agent-scaffold verify.js
  * Fixture-driven checks for the guard hooks and generated files.
  *
- *   node verify.js --self      test the bundled scripts in assets/hooks
+ *   node verify.js --self      test the bundled hook scripts, templates and plugin manifests
  *   node verify.js <repo>      test an installed repo (.claude/hooks, settings, copilot hooks, targets)
  *
  * Exit 1 when any check fails.
@@ -153,12 +153,77 @@ function testJson(files) {
   return { rows, fails };
 }
 
+// Every template must fill with no mechanical placeholder left behind.
+function testTemplates() {
+  const rows = [];
+  let fails = 0;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-scaffold-'));
+  const dir = path.join(SKILL_DIR, 'assets', 'templates');
+  for (const f of fs.readdirSync(dir).sort()) {
+    const r = spawnSync(process.execPath, [path.join(__dirname, 'scaffold.js'), 'fill', f, tmp], { encoding: 'utf8', timeout: 20000 });
+    const left = Array.from(new Set((r.stdout || '').match(/\{\{[A-Z0-9_]+\}\}/g) || []));
+    const ok = r.status === 0 && !!r.stdout && left.length === 0;
+    if (!ok) fails++;
+    rows.push((ok ? 'PASS' : 'FAIL') + '  template fills: ' + f + (left.length ? ' (unfilled: ' + left.join(', ') + ')' : ''));
+  }
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  } catch (e) {
+    // Temp cleanup is best effort.
+  }
+  return { rows, fails };
+}
+
+// One plugin, several manifests (Copilot Agent Plugins 1.0, Claude Code, marketplace catalogs); they must agree.
+function testManifests() {
+  const root = path.resolve(SKILL_DIR, '..', '..');
+  const rows = [];
+  let fails = 0;
+  const load = (p) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(root, p), 'utf8'));
+    } catch (e) {
+      return null;
+    }
+  };
+  const check = (ok, label) => {
+    if (!ok) fails++;
+    rows.push((ok ? 'PASS' : 'FAIL') + '  ' + label);
+  };
+  if (!fs.existsSync(path.join(root, 'plugin.json'))) return { rows: ['SKIP  plugin.json not found two levels above the skill (not a plugin checkout)'], fails: 0 };
+  const ap = load('plugin.json') || {};
+  const allowed = ['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords', 'extensions'];
+  const extra = Object.keys(ap).filter((k) => !allowed.includes(k));
+  check(/^https:\/\/agent-plugins\.org\/schemas\/1\.[01]\.0\/plugin\.schema\.json$/.test(ap.$schema || ''), 'plugin.json declares a recognized Agent Plugins $schema');
+  check(typeof ap.name === 'string' && /^[a-z0-9]([a-z0-9.-]{0,62}[a-z0-9])?$/.test(ap.name) && !/--|\.\./.test(ap.name), 'plugin.json name meets the Agent Plugins name rules');
+  check(extra.length === 0, 'plugin.json has only Agent Plugins 1.0 fields' + (extra.length ? ' (unknown: ' + extra.join(', ') + ')' : ''));
+  if (fs.existsSync(path.join(root, '.claude-plugin', 'plugin.json'))) {
+    const claude = load('.claude-plugin/plugin.json') || {};
+    check(claude.name === ap.name && claude.version === ap.version, '.claude-plugin/plugin.json matches plugin.json name and version');
+  }
+  const names = [];
+  for (const p of ['.github/plugin/marketplace.json', '.claude-plugin/marketplace.json']) {
+    if (!fs.existsSync(path.join(root, p))) {
+      rows.push('SKIP  ' + p + ' not present');
+      continue;
+    }
+    const m = load(p) || {};
+    const entry = Array.isArray(m.plugins) ? m.plugins.find((x) => x.name === ap.name) : null;
+    check(!!(m.name && m.owner && m.owner.name && entry && entry.source && (!entry.version || entry.version === ap.version)), p + ' lists ' + ap.name + ' with a source and no stale version');
+    names.push(m.name);
+  }
+  if (names.length > 1) check(names.every((n) => n === names[0]), 'marketplace name is the same in every catalog (' + names.join(', ') + ')');
+  return { rows, fails };
+}
+
 function selfTest() {
   const parts = [
     testGuard(path.join(ASSETS_HOOKS, 'guard.js')),
     testPromptGuard(path.join(ASSETS_HOOKS, 'prompt-guard.js')),
     testLogger(path.join(ASSETS_HOOKS, 'activity-logger.js')),
     testJson([path.join(ASSETS_HOOKS, 'claude.settings.fragment.json'), path.join(ASSETS_HOOKS, 'copilot.hooks.json')]),
+    testTemplates(),
+    testManifests(),
   ];
   return finish(parts);
 }

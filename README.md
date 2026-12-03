@@ -1,6 +1,11 @@
-# agent-scaffold
+# ai-kit
 
-A plugin for AI coding assistants (Claude Code and GitHub Copilot CLI). Point it at any repo and it sets up everything the AI needs to work there safely: project docs for the AI to read, a safety guard, and a couple of helpers.
+A plugin for AI coding assistants (Claude Code and GitHub Copilot) that carries two skills:
+
+| Skill | What it does |
+| --- | --- |
+| `agent-scaffold` | Point it at any repo and it sets up everything the AI needs to work there safely: project docs for the AI to read, a safety guard, and a couple of helpers |
+| `code-quality` | Runs the repo's own lint, format, typecheck, test and build commands, reviews the changes against a checklist, fixes what is safe to fix and reports the rest. Works in any repo with no setup |
 
 **Not a developer?** [Read the plain-English overview](https://claude.ai/code/artifact/40264c5b-bd89-4685-bc5c-1903c4e1b815) - what this sets up and what it stops the AI from doing, no jargon.
 
@@ -9,15 +14,16 @@ A plugin for AI coding assistants (Claude Code and GitHub Copilot CLI). Point it
 - **Skill** - a task the AI can run, written as instructions it follows step by step.
 - **Hook** - a script that runs automatically before/after the AI does something, so you can block or log risky actions.
 - **Sub-agent** - a specialized assistant for one job (here, fixing git conflicts) that the main AI can call in.
-- **CLAUDE.md/AGENTS.md** - plain-English project docs the AI reads before it touches your code: your stack, conventions and rules. `AGENTS.md` is the shared one; `CLAUDE.md` and `.github/copilot-instructions.md` are thin tool-specific wrappers around it (see below).
+- **CLAUDE.md/AGENTS.md/instructions** - plain-English project docs the AI reads before it touches your code: your stack, conventions and rules. `AGENTS.md` is the shared one; `CLAUDE.md` and `.github/copilot-instructions.md` are thin tool-specific wrappers around it (see below).
 
-## What it creates
+## What agent-scaffold creates
 
 | It creates... | So that... |
 | --- | --- |
 | `AGENTS.md`, `CLAUDE.md`, Copilot instructions | The AI knows your tech stack, coding style, and business rules |
 | A safety hook | Risky commands get blocked or need your OK first (see below) |
 | Frontend/backend skill guides | The AI follows your existing code patterns instead of guessing |
+| A code-quality skill tailored to the repo | The AI runs your real lint, format, test and build commands and checks its own changes against a review checklist before it calls work done. Inside that repo the general `code-quality` skill defers to it |
 | A `git-reconciler` sub-agent | You can say "fix these merge conflicts" and it handles it safely |
 
 It never overwrites your files. If something already exists, the new version is saved next to it as `name.generated.ext` so you can merge by hand.
@@ -58,43 +64,60 @@ Put anything both tools should know in **AGENTS.md**. Touch `CLAUDE.md` or `copi
 
 ## Install
 
-```bash
-git clone <this-repo-url> agent-scaffold
-cd agent-scaffold
-```
+You need Node.js 18+ and git. Nothing else to install.
 
-**Claude Code**, try it without installing:
+**Claude Code**, one command in your terminal:
 
 ```bash
-claude --plugin-dir .
+claude plugin install ai-kit --marketplace ejtx16/claude-code-copilot-cli-agentic-coding-skill
 ```
 
-**Claude Code**, install for good:
+Or inside a Claude Code session:
 
 ```
-/plugin marketplace add /path/to/agent-scaffold
-/plugin install agent-scaffold@agent-scaffold-local
+/plugin marketplace add ejtx16/claude-code-copilot-cli-agentic-coding-skill
+/plugin install ai-kit@ai-kit
 ```
 
-**Copilot CLI**:
+**Copilot CLI:**
 
 ```bash
-copilot plugin install /path/to/agent-scaffold
+copilot plugin marketplace add ejtx16/claude-code-copilot-cli-agentic-coding-skill
+copilot plugin install ai-kit@ai-kit
+copilot plugin list
 ```
+
+**Get updates later:** `claude plugin marketplace update ai-kit` or `copilot plugin update ai-kit`.
+
+**Working on the plugin itself?** Clone the repo and load it from the folder without installing: `claude --plugin-dir .` or `copilot --plugin-dir .`. You can also add the folder as a marketplace (`/plugin marketplace add /path/to/ai-kit`); a marketplace added from a folder is loaded live, so a `git pull` in that folder is picked up the next time you start `copilot`. The older `copilot plugin install /path/to/ai-kit` still works, but Copilot CLI now warns that installs straight from a path or repo are deprecated.
+
+**VS Code and the GitHub Copilot app**: add this repo as a plugin marketplace under **Customize**, then install `ai-kit` from it. The package follows the Agent Plugins 1.0 layout (`plugin.json`, `skills/`, `com.github.copilot/`, `.github/plugin/marketplace.json`).
 
 No dependencies to install — it's plain Node.js. Works on Windows, macOS and Linux with Node 18+ and git.
 
 ## Use
 
+New to this? Each skill has a beginner guide with every way to start it: [agent-scaffold](skills/agent-scaffold/README.md) and [code-quality](skills/code-quality/README.md).
+
 Go to the repo you want to set up, then in Claude Code:
 
 ```
-/agent-scaffold:agent-scaffold both
+/ai-kit:agent-scaffold both
 ```
 
 (`both` covers Claude and Copilot; use `claude` or `copilot` for just one. Add `--dry-run` to preview first, `--force` to overwrite existing files.)
 
 In Copilot CLI, just ask: *"scaffold the agent config for this repo."*
+
+To check your work before a commit, in any repo, in Claude Code:
+
+```
+/ai-kit:code-quality
+```
+
+(Add `--no-fix` to get the report without edits, `--all` to cover the whole repo instead of the current changes, or a path to limit it.)
+
+In Copilot CLI, just ask: *"run a code quality check on my changes."*
 
 ## What gets blocked
 
@@ -112,3 +135,4 @@ This is a safety net, not a lock — it catches the common cases, not every poss
 
 - Copilot CLI can't show a reminder on every single message the way Claude Code can; instead it reminds itself once per session.
 - Start `copilot` from your repo's root folder so its hook can find the right files.
+- Changed the plugin itself? Run `node skills/agent-scaffold/scripts/verify.js --self` (guard rules, templates, and that the Claude Code and Copilot manifests still agree) and `claude plugin validate .`. Raise `version` in both `plugin.json` files and in `.github/plugin/marketplace.json` when you release, or people who installed it keep the old copy; the self-check fails when the three disagree.

@@ -1,8 +1,8 @@
 {
-  "name": "agent-scaffold",
-  "description": "Scaffold AI-agent config for a repo: instructions (tech-stack, design-notes, requirements), guard hooks (deny secrets and force-push, ask on deletes), frontend/backend skills, a git-reconciler sub-agent, and CLAUDE.md/AGENTS.md. Targets Claude Code and GitHub Copilot CLI.",
-  "version": "0.1.0",
+  "name": "ai-kit",
+  "description": "Agent skills for Claude Code and GitHub Copilot. agent-scaffold sets a repo up for AI agents: instructions (tech-stack, design-notes, requirements), guard hooks (deny secrets and force-push, ask on deletes), frontend/backend and code-quality skills, a git-reconciler sub-agent, and CLAUDE.md/AGENTS.md. code-quality runs the repo's lint, format, typecheck, test and build gates and reviews changes against a checklist.",
+  "version": "0.2.0",
   "author": { "name": "James Tomes Platino" },
   "license": "MIT",
-  "keywords": ["scaffold", "hooks", "guard", "copilot-cli", "claude-code", "agents"]
+  "keywords": ["scaffold", "hooks", "guard", "code-quality", "copilot-cli", "claude-code", "agents"]
 }
