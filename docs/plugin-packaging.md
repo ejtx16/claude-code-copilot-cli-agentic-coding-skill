@@ -30,9 +30,9 @@ Two words used above:
 
 ## The name
 
-- The plugin is called `songkit` and the marketplace is also called `songkit`.
-- People install it with `<plugin>@<marketplace>`, so here that is `songkit@songkit`.
-- The name is also the start of every command: `/songkit:agent-scaffold`, `/songkit:code-quality`.
+- The plugin is called `ai-kittle` and the marketplace is also called `ai-kittle`.
+- People install it with `<plugin>@<marketplace>`, so here that is `ai-kittle@ai-kittle`.
+- The name is also the start of every command: `/ai-kittle:agent-scaffold`, `/ai-kittle:code-quality`.
 - The marketplace name comes from `marketplace.json`, **not** from the repository name.
 - Changing the name breaks every existing install. Use `node scripts/rebrand.js` so all files change together.
 
@@ -73,10 +73,10 @@ Both must pass. Then raise the version, commit and push.
 | You want to | Claude Code | Copilot CLI |
 | --- | --- | --- |
 | Add the marketplace | `claude plugin marketplace add <owner/repo>` | `copilot plugin marketplace add <owner/repo>` |
-| Install | `claude plugin install songkit@songkit` | `copilot plugin install songkit@songkit` |
+| Install | `claude plugin install ai-kittle@ai-kittle` | `copilot plugin install ai-kittle@ai-kittle` |
 | See what is installed | `claude plugin list` | `copilot plugin list` |
-| Update | `claude plugin update songkit@songkit` | `copilot plugin update songkit` |
-| Remove | `claude plugin uninstall songkit@songkit` | `copilot plugin uninstall songkit` |
+| Update | `claude plugin update ai-kittle@ai-kittle` | `copilot plugin update ai-kittle` |
+| Remove | `claude plugin uninstall ai-kittle@ai-kittle` | `copilot plugin uninstall ai-kittle` |
 
 Instead of `<owner/repo>` you can give a folder path or a full git URL. A marketplace added from a folder is read live: your edits show up the next time you start the tool, with no reinstall.
 
