@@ -11,6 +11,7 @@
  *   node scaffold.js write   <repo> <relative-target> --from <file> [--force] [--dry-run]
  *   node scaffold.js report  <repo>
  *   node scaffold.js quality <repo>
+ *   node scaffold.js starters <repo> [--layers frontend,backend]
  *
  * No-clobber rule: an existing target is never overwritten unless --force; the new
  * content is written beside it as <name>.generated.<ext>. settings.json is the one
@@ -66,13 +67,14 @@ const QUALITY_TOOLS = [
 const CI_CONFIGS = ['.gitlab-ci.yml', 'azure-pipelines.yml', 'Jenkinsfile', '.circleci/config.yml', 'bitbucket-pipelines.yml'];
 
 function parseArgs(argv) {
-  const out = { _: [], tools: 'both', force: false, dryRun: false, vars: {}, from: '' };
+  const out = { _: [], tools: 'both', force: false, dryRun: false, vars: {}, from: '', layers: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--force') out.force = true;
     else if (a === '--dry-run') out.dryRun = true;
     else if (a === '--tools') out.tools = argv[++i] || 'both';
     else if (a === '--from') out.from = argv[++i] || '';
+    else if (a === '--layers') out.layers = argv[++i] || '';
     else if (a === '--vars') {
       while (argv[i + 1] && !argv[i + 1].startsWith('--')) {
         const parts = argv[++i].split('=');
@@ -356,7 +358,26 @@ function quality(root) {
   }, qualityFacts(root, pkgs, pm));
 }
 
-function targetSpecs(root, tools, kind, force) {
+// Starter skill folder per layer, under assets/starters/.
+const STARTERS = { frontend: 'frontend-design', backend: 'backend-design' };
+
+// Per layer: 'mirror' when the repo already has code to copy patterns from, 'starter' when it is new, null when not wanted.
+function skillModes(kind, layers, others) {
+  const has = (o, keys) => keys.some((k) => o[k].length > 0);
+  const code = {
+    frontend: has(layers.frontend, ['components', 'pages', 'services', 'routes', 'forms']),
+    backend: has(layers.backend, ['models', 'services', 'controllers', 'routes', 'middlewares', 'dto']),
+  };
+  const empty = kind === 'unknown' && !others.length && !code.frontend && !code.backend;
+  const mode = (layer) => {
+    if (empty) return 'starter';
+    if (kind !== layer && kind !== 'fullstack') return null;
+    return code[layer] ? 'mirror' : 'starter';
+  };
+  return { frontend: mode('frontend'), backend: mode('backend') };
+}
+
+function targetSpecs(root, tools, modes, force) {
   const wantClaude = tools === 'both' || tools === 'claude';
   const wantCopilot = tools === 'both' || tools === 'copilot';
   const specs = [];
@@ -380,8 +401,10 @@ function targetSpecs(root, tools, kind, force) {
   add('.claude/hooks/activity-logger.js', 'shared');
   add('.claude/settings.json', 'claude', wantClaude);
   add('.github/hooks/agent-guard.json', 'copilot', wantCopilot);
-  add('.claude/skills/frontend-skills/SKILL.md', 'shared', kind === 'frontend' || kind === 'fullstack');
-  add('.claude/skills/backend-skills/SKILL.md', 'shared', kind === 'backend' || kind === 'fullstack');
+  for (const layer of ['frontend', 'backend']) {
+    if (modes[layer] === 'mirror') add('.claude/skills/' + layer + '-skills/SKILL.md', 'shared');
+    if (modes[layer] === 'starter' && STARTERS[layer]) add('.claude/skills/' + STARTERS[layer] + '/SKILL.md', 'shared');
+  }
   add('.claude/skills/code-quality/SKILL.md', 'shared');
   add('.claude/agents/git-reconciler.md', 'claude', wantClaude);
   add('.github/agents/git-reconciler.agent.md', 'copilot', wantCopilot);
@@ -397,13 +420,17 @@ function detect(root, args) {
   const today = new Date().toISOString().slice(0, 10);
   const pm = packageManager(root);
   const testCmd = primary && primary.scripts.test ? (pm || 'npm') + ' test' : '';
+  const layers = sampleLayers(root);
+  const others = otherManifests(root);
+  const modes = skillModes(kind, layers, others);
   return {
     root: root.replace(/\\/g, '/'),
     projectName: primary ? primary.name : path.basename(root),
     kind,
+    skillModes: modes,
     packageManager: pm,
     packages: pkgs.map((p) => ({ dir: rel(root, p.dir) || '.', name: p.name, kind: p.kind, feFrameworks: p.feFrameworks, beFrameworks: p.beFrameworks, scripts: p.scripts, deps: p.deps })),
-    otherManifests: otherManifests(root),
+    otherManifests: others,
     git,
     repoAllowlist: git.remotes.length ? git.remotes.join(', ') : '<REPO_ALLOWLIST>',
     registryHost: registryHost(root),
@@ -412,8 +439,8 @@ function detect(root, args) {
     date: today,
     envVarNames: envVarNames(root),
     docs: docCandidates(root),
-    layers: sampleLayers(root),
-    targets: targetSpecs(root, args.tools, kind, args.force),
+    layers,
+    targets: targetSpecs(root, args.tools, modes, args.force),
   };
 }
 
@@ -505,8 +532,12 @@ function fillVars(text, vars) {
 
 function mechanicalVars(d, overrides) {
   const skillsList = [];
-  if (d.kind === 'frontend' || d.kind === 'fullstack') skillsList.push('- `.claude/skills/frontend-skills/SKILL.md` - how to add components, pages, services, forms in this repo.');
-  if (d.kind === 'backend' || d.kind === 'fullstack') skillsList.push('- `.claude/skills/backend-skills/SKILL.md` - how to add models, services, controllers, routes in this repo.');
+  const m = d.skillModes;
+  if (m.frontend === 'mirror') skillsList.push('- `.claude/skills/frontend-skills/SKILL.md` - how to add components, pages, services, forms in this repo.');
+  if (m.backend === 'mirror') skillsList.push('- `.claude/skills/backend-skills/SKILL.md` - how to add models, services, controllers, routes in this repo.');
+  for (const layer of ['frontend', 'backend']) {
+    if (m[layer] === 'starter' && STARTERS[layer]) skillsList.push('- `.claude/skills/' + STARTERS[layer] + '/SKILL.md` - starter ' + layer + ' guidance for a new codebase; re-run the scaffold once there is code to get a skill mirrored from it.');
+  }
   skillsList.push('- `.claude/skills/code-quality/SKILL.md` - quality gates (lint, format, typecheck, test, build), review checklist and refactor rules for this repo.');
   const pm = d.packageManager || 'npm';
   const scripts = d.packages[0] ? Object.entries(d.packages[0].scripts).map((kv) => pm + ' run ' + kv[0] + '    # ' + kv[1]).join('\n') : '';
@@ -587,6 +618,22 @@ function fill(templateName, root, args) {
   return fillVars(fs.readFileSync(p, 'utf8'), vars);
 }
 
+// Copy the bundled starter skill (every file, licence included) for each layer that has no code yet.
+function starters(root, args) {
+  const d = detect(root, args);
+  const only = args.layers ? String(args.layers).split(',') : ['frontend', 'backend'];
+  const results = [];
+  for (const layer of only) {
+    const name = STARTERS[layer];
+    if (d.skillModes[layer] !== 'starter' || !name) continue;
+    const src = path.join(ASSETS, 'starters', name);
+    for (const f of fs.readdirSync(src).sort()) {
+      writeTarget(root, '.claude/skills/' + name + '/' + f, fs.readFileSync(path.join(src, f), 'utf8'), args, results);
+    }
+  }
+  return results;
+}
+
 function write(root, relTarget, args) {
   if (!args.from) throw new Error('write requires --from <file>');
   if (!relTarget) throw new Error('write requires a relative target path');
@@ -632,10 +679,12 @@ function main() {
       process.stdout.write(JSON.stringify(write(resolveRoot(args._[1]), args._[2], args), null, 2) + '\n');
     } else if (cmd === 'report') {
       process.stdout.write(report(resolveRoot(args._[1]), args) + '\n');
+    } else if (cmd === 'starters') {
+      process.stdout.write(JSON.stringify(starters(resolveRoot(args._[1]), args), null, 2) + '\n');
     } else if (cmd === 'quality') {
       process.stdout.write(JSON.stringify(quality(resolveRoot(args._[1])), null, 2) + '\n');
     } else {
-      process.stderr.write('usage: scaffold.js <detect|hooks|agents|mirror|fill|write|report|quality> ... (see file header)\n');
+      process.stderr.write('usage: scaffold.js <detect|hooks|agents|mirror|fill|write|report|quality|starters> ... (see file header)\n');
       process.exit(1);
     }
   } catch (e) {

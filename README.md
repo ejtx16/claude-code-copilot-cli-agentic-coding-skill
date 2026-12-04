@@ -4,7 +4,7 @@ A plugin for AI coding assistants (Claude Code and GitHub Copilot) that carries 
 
 | Skill | What it does |
 | --- | --- |
-| `agent-scaffold` | Point it at any repo and it sets up everything the AI needs to work there safely: project docs for the AI to read, a safety guard, and a couple of helpers |
+| `agent-scaffold` | Point it at any repo and it sets up everything the AI needs to work there safely: project docs for the AI to read, a safety guard, and a couple of helpers. Frontend and backend guides copy your existing code structure; a brand-new project gets starter guides instead (`frontend-design` from Anthropic, `backend-design` for general best practices) |
 | `code-quality` | Runs the repo's own lint, format, typecheck, test and build commands, reviews the changes against a checklist, fixes what is safe to fix and reports the rest. Works in any repo with no setup |
 
 **Not a developer?** [Read the plain-English overview](https://claude.ai/code/artifact/40264c5b-bd89-4685-bc5c-1903c4e1b815) - what this sets up and what it stops the AI from doing, no jargon.

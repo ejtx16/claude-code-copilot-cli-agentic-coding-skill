@@ -6,7 +6,9 @@
 
 - **Writes a "project brief" for the AI.** Files like `AGENTS.md` and `CLAUDE.md` tell the AI what your project is, what tools it uses and what rules to follow. The AI reads them every time it starts.
 - **Adds a safety guard.** The AI is blocked from reading your passwords and secret files (like `.env`), from force-pushing over your teammates' work, and from wiping folders. It has to ask you before deleting a file.
-- **Adds helpers.** Guides that show the AI how your code is organised, a code-checking skill, and a helper that fixes git merge conflicts.
+- **Adds helpers.** A code-checking skill, a helper that fixes git merge conflicts, and frontend/backend guides:
+  - **Project already has code:** the guides copy how *your* code is organised, so the AI follows your existing structure.
+  - **Brand-new project:** it adds two ready-made starter guides instead: `frontend-design` (from Anthropic) and `backend-design` (general best practices). Run the scaffold again once you have code and it switches to guides based on your own code.
 
 It never deletes or replaces your files. If a file it wants to create already exists, it saves the new one next to it as `name.generated.ext`, so you can compare them.
 
