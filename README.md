@@ -124,4 +124,5 @@ This is a safety net, not a lock: it catches the common cases, not every possibl
 - Load your local copy without installing: clone the repo, then `claude --plugin-dir .` or `copilot --plugin-dir .`.
 - Or add the folder as a marketplace (`/plugin marketplace add /path/to/ai-kit`). A folder marketplace is loaded live, so a `git pull` is picked up the next time you start the tool.
 - VS Code and the GitHub Copilot app: add this repo as a plugin marketplace under **Customize**, then install `ai-kit`. The package follows the Agent Plugins 1.0 layout (`plugin.json`, `skills/`, `com.github.copilot/`, `.github/plugin/marketplace.json`).
+- How the plugin is packaged for each tool: [docs/plugin-packaging.md](docs/plugin-packaging.md).
 - After changing the plugin run `node skills/agent-scaffold/scripts/verify.js --self` and `claude plugin validate .`. Raise `version` in both `plugin.json` files and in `.github/plugin/marketplace.json` when you release, or people who installed it keep the old copy; the self-check fails when the three disagree.

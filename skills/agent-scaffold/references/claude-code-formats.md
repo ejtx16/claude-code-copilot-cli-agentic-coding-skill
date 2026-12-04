@@ -10,7 +10,7 @@
 | Hooks scripts | anywhere; convention `.claude/hooks/*.js` | Referenced from settings via `$CLAUDE_PROJECT_DIR` |
 | Skills | `.claude/skills/<name>/SKILL.md` | Frontmatter `name`, `description`; invocable as `/<name>` |
 | Sub-agents | `.claude/agents/<name>.md` | Frontmatter `name`, `description`, `tools`, optional `model` |
-| Plugins | `.claude-plugin/plugin.json` + `skills/ agents/ commands/ hooks/hooks.json` | See "Plugin packaging" below; dev-load with `claude --plugin-dir <path>`, then `/reload-plugins` |
+| Plugins | `.claude-plugin/plugin.json` + `skills/ agents/ commands/ hooks/hooks.json` | Packaging is in `docs/plugin-packaging.md` at the plugin root; dev-load with `claude --plugin-dir <path>`, then `/reload-plugins` |
 
 ## settings.json permissions
 
@@ -82,25 +82,3 @@ Body under 500 lines; put big material in references/ and link it.
 ```
 
 Plugin skills are invoked as `/<plugin>:<skill>`.
-
-## Plugin packaging (verified 2026-12 against code.claude.com/docs/en/plugins/create and Claude Code 2.1.335)
-
-| Part | Location | Notes |
-| --- | --- | --- |
-| Manifest | `.claude-plugin/plugin.json` | Only the manifest and `marketplace.json` live in `.claude-plugin/`; a component saved there does not load |
-| Skills | `skills/<name>/SKILL.md` | Invoked as `/<plugin>:<name>`; frontmatter `name`, `description` |
-| Sub-agents | `agents/*.md` | Addressed as `<plugin>:<name>`; `permissionMode`, `hooks`, `mcpServers` and `initialPrompt` in the frontmatter are ignored |
-| Commands | `commands/*.md` | Older form of skills; use `skills/` for new work |
-| Hooks | `hooks/hooks.json` | Top-level `hooks` key, same shape as in a settings file; hooks get no plugin prefix. This plugin ships none: the scaffold writes hooks into the target repo instead |
-| MCP and LSP servers | `.mcp.json`, `.lsp.json` | At the plugin root |
-
-```json
-{ "name": "ai-kit", "description": "...", "version": "0.2.0", "author": { "name": "..." }, "license": "MIT", "keywords": ["..."] }
-```
-
-- `name` is the only required field: kebab-case, no spaces, `@` or `:`, and not starting with `claude-`, `anthropic-`, `anthropics-` or `cc-plugin-`. It is the install id and the prefix of every skill and agent, so a rename breaks existing installs; `displayName` changes only the label users see. Unknown keys are dropped with a validate warning.
-- `version` pins the plugin: users get a new copy only when it changes. Set it in `plugin.json` only, never also in the marketplace entry, and raise it on every release; or leave it out to track commits. A plugin loaded in place from a local-path marketplace ignores it and loads the current files every session.
-- `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` are substituted in skill content, hook commands and MCP/LSP config, but are not set in commands run through the Bash tool.
-- Marketplace: `.claude-plugin/marketplace.json` with `name` (unique; reserved names such as `claude-plugins-official` are refused), `owner.name` and `plugins: [{ "name", "source" }]`. `"source": "./"` is a plugin at the repo root. Keep the entry name equal to the manifest name; `verify.js --self` checks it.
-- Check and try: `claude plugin validate .` (add `--strict` to fail on warnings), `claude --plugin-dir .` for one session, `/reload-plugins` after an edit.
-- Install: `/plugin marketplace add <path | owner/repo | git URL>` then `/plugin install <plugin>@<marketplace>` (here `ai-kit@ai-kit`); update with `claude plugin update <plugin>@<marketplace>`.
