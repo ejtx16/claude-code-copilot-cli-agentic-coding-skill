@@ -10,7 +10,7 @@ Generate the agent bootstrap for the repository in the current working directory
 ## Setup
 
 - `S="<SKILL_DIR>/scripts"`, where `SKILL_DIR` is the directory containing this SKILL.md. Every command is `node <script>`, the same on Windows and macOS.
-- Arguments: `claude | copilot | both` (default `both`), `--force`, `--dry-run`. Pass them to every script call.
+- Arguments: `claude | copilot | both` (default `both`), `--force`, `--dry-run`. Pass them to every script call. `--fast` is for you, not the scripts: see "Fast path".
 - `--with caveman` (only when the user asks for it): pass it to the `hooks` call. It declares the caveman plugin in `.claude/settings.json` and `.github/copilot/settings.json`; nothing is installed. In the report, say each person is offered the plugin when they next start the tool in this repo, and that it makes the AI answer in a terse style.
 - File formats are in `references/claude-code-formats.md` and `references/copilot-cli-formats.md`. Read them only when you need to reason about a generated file; do not re-derive formats from memory.
 
@@ -24,10 +24,23 @@ If the user asks how to keep the agent away from secrets, force-push or deletes,
 node "$S/scaffold.js" detect . --tools both
 ```
 
-The JSON gives `projectName`, `kind` (frontend | backend | fullstack | unknown), `skillModes` (per layer: `mirror`, `starter` or null), `packages[]`, `repoAllowlist`, `registryHost`, `defaultBranch`, `testCommand`, `quality` (`gates[]`, `tools[]`, `ci[]`), `envVarNames`, `docs[]`, `layers` (sample files per layer) and `targets[]` (`path`, `exists`, `writeTo`). Always write a file to its `writeTo` path; it already applies the no-overwrite rule.
+The JSON gives `projectName`, `kind` (frontend | backend | fullstack | unknown), `skillModes` (per layer: `mirror`, `starter` or null), `layerSignals` (why each layer was detected: dependencies, manifests, source files, folder names), `packages[]`, `repoAllowlist`, `registryHost`, `defaultBranch`, `testCommand`, `quality` (`gates[]`, `tools[]`, `ci[]`), `envVarNames`, `docs[]`, `layers` (sample files per layer) and `targets[]` (`path`, `exists`, `writeTo`). Always write a file to its `writeTo` path; it already applies the no-overwrite rule.
 
 - `--dry-run`: print the `targets` table (path, exists, writeTo) and stop.
-- Empty repo (`kind` is `unknown`, both `skillModes` are `starter`): ask once which layers the project will have (frontend, backend, both, none). Otherwise do not ask.
+- Layer skills follow the folder: frontend, backend or both, as `skillModes` says. Everything else (hooks, sub-agent, `AGENTS.md`, `CLAUDE.md`, rules, instructions) is the same for every folder.
+- `skillModes.ask` is true (no frontend or backend signal found): ask once which layers the project has (frontend, backend, both, none). Otherwise do not ask; if the user names the layers themselves, their word wins over detection.
+
+## Fast path
+
+Use it when the user passed `--fast`, or when `skillModes.newProject` is true (no code to analyse yet). One call does everything the script can do, then skip to Step 7:
+
+```bash
+node "$S/scaffold.js" init . --tools both
+```
+
+It installs the hooks and sub-agent, copies the starters (add `--layers` when the user picked one) and writes every content file as a filled draft. Drafts keep their `<!-- agent-scaffold: ... -->` comments. In the report, say the rule files and skills are drafts and that running the scaffold again without `--fast` completes them.
+
+A target marked `draft: true` in `targets` is one of those drafts: complete it in place at its `writeTo` path.
 
 ## Step 2 - Hooks and sub-agent
 

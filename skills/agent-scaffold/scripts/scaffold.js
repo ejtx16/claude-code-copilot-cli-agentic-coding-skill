@@ -11,6 +11,7 @@
  *   node scaffold.js write   <repo> <relative-target> --from <file> [--force] [--dry-run]
  *   node scaffold.js report  <repo>
  *   node scaffold.js quality <repo>
+ *   node scaffold.js init    <repo> [--tools ...] [--layers ...] [--with caveman]   (fast path, no analysis)
  *   node scaffold.js starters <repo> [--layers frontend,backend]
  *
  * No-clobber rule: an existing target is never overwritten unless --force; the new
@@ -253,21 +254,21 @@ function docCandidates(root) {
 // Sample a few representative files per architectural layer so the skill can lift
 // real snippets instead of inventing them.
 function sampleLayers(root) {
-  const files = walk(root, { maxDepth: 7, limit: 8000 }).filter((f) => /\.(js|ts|tsx|jsx|vue|svelte|html|scss|css|py|go|cs|java)$/i.test(f));
+  const files = walk(root, { maxDepth: 7, limit: 8000 }).filter((f) => /\.(js|ts|tsx|jsx|vue|svelte|html|scss|css|py|go|cs|java|php|rb|kt)$/i.test(f));
   const relFiles = files.map((f) => rel(root, f)).sort((a, b) => a.length - b.length);
   const pickBy = (re, n) => relFiles.filter((f) => re.test(f)).slice(0, n || 3);
   return {
     backend: {
-      entry: pickBy(/^(server|app|index|main)\.(js|ts)$|^src\/(server|app|index|main)\.(js|ts)$/i, 2),
-      models: pickBy(/[\\/](models?|entities|schemas?)[\\/][^\\/]+\.(js|ts)$/i),
-      services: pickBy(/[\\/]services?[\\/][^\\/]+\.(js|ts)$/i),
-      controllers: pickBy(/[\\/]controllers?[\\/].*\.(js|ts)$/i),
-      routes: pickBy(/[\\/](routes?|routers?)[\\/].*\.(js|ts)$/i),
-      middlewares: pickBy(/[\\/]middlewares?[\\/][^\\/]+\.(js|ts)$/i, 2),
-      dto: pickBy(/[\\/]dtos?[\\/][^\\/]+\.(js|ts)$/i, 2),
-      config: pickBy(/[\\/]config[\\/][^\\/]+\.(js|ts)$/i, 2),
-      tests: pickBy(/\.(test|spec)\.(js|ts)$/i, 2),
-      graphql: pickBy(/schema\.(js|ts|graphql)$|[\\/]types?[\\/].*\.(js|ts)$/i, 2),
+      entry: pickBy(/^(src\/)?(server|app|index|main|manage|program)\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
+      models: pickBy(/[\\/](models?|entities|schemas?)[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
+      services: pickBy(/[\\/]services?[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
+      controllers: pickBy(/[\\/]controllers?[\\/].*\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
+      routes: pickBy(/[\\/](routes?|routers?)[\\/].*\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
+      middlewares: pickBy(/[\\/]middlewares?[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
+      dto: pickBy(/[\\/]dtos?[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
+      config: pickBy(/[\\/]config[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
+      tests: pickBy(/\.(test|spec)\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
+      graphql: pickBy(/schema\.(js|ts|graphql)$|[\\/]types?[\\/].*\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
     },
     frontend: {
       components: pickBy(/\.component\.(ts|html|scss)$|[\\/]components?[\\/][^\\/]+\.(tsx|jsx|vue|svelte)$/i, 4),
@@ -359,23 +360,66 @@ function quality(root) {
   }, qualityFacts(root, pkgs, pm));
 }
 
+// Which layers this folder holds, and why. Signals: dependencies, other manifests, source files, sub-folder names, the folder's own name.
+function detectLayers(root, pkgs, others) {
+  const files = walk(root, { maxDepth: 7, limit: 8000 }).map((f) => rel(root, f));
+  const count = (re) => files.filter((p) => re.test(p)).length;
+  let tops = [];
+  try {
+    tops = fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name.toLowerCase());
+  } catch (e) { /* Unreadable root: no folder hints. */ }
+  const name = path.basename(root).toLowerCase();
+  const SRC = '(js|ts|py|go|cs|java|php|rb|kt)';
+  const feDeps = Array.from(new Set([].concat.apply([], pkgs.map((p) => p.feFrameworks))));
+  const beDeps = Array.from(new Set([].concat.apply([], pkgs.map((p) => p.beFrameworks))));
+  const feFiles = count(/\.(tsx|jsx|vue|svelte)$|\.component\.(ts|html)$/i);
+  const staticSite = count(/(^|\/)index\.html$/i) > 0 && count(/\.(css|scss)$/i) > 0;
+  const beStrict = count(new RegExp('(^|/)(controllers?|migrations?|repositories|handlers|middlewares?)/.*\\.' + SRC + '$', 'i'));
+  const beLoose = count(new RegExp('(^|/)(routes?|routers?|models?|entities|services?|api)/.*\\.' + SRC + '$', 'i'));
+  const beEntry = count(new RegExp('^(src/)?(server|manage|program|main)\\.' + SRC + '$', 'i'));
+  const otherSrc = others.length ? count(/\.(py|go|cs|java|php|rb|kt|rs)$/i) : 0;
+  const feDir = tops.filter((t) => /^(frontend|front-end|client|web|ui|www)$/.test(t));
+  const beDir = tops.filter((t) => /^(backend|back-end|server|api)$/.test(t));
+  const feName = /(^|[-_. ])(client|frontend|front-end|front|web|ui)$/.test(name);
+  const beName = /(^|[-_. ])(api|server|backend|back-end|back|service)$/.test(name);
+
+  const fe = [];
+  if (feDeps.length) fe.push('dependency: ' + feDeps.join(', '));
+  if (feFiles) fe.push(feFiles + ' component files');
+  else if (staticSite && !beDeps.length && !others.length) fe.push('index.html with stylesheets');
+  if (feDir.length) fe.push('folder: ' + feDir.join(', '));
+  if (feName) fe.push('folder name: ' + name);
+
+  const be = [];
+  if (beDeps.length) be.push('dependency: ' + beDeps.join(', '));
+  if (others.length) be.push('manifest: ' + others.join(', '));
+  if (beStrict) be.push(beStrict + ' files in controllers, migrations, handlers or middleware');
+  if (beDir.length) be.push('folder: ' + beDir.join(', '));
+  if (beName) be.push('folder name: ' + name);
+
+  // Routes, models and services exist in frontends too, so they only count as backend code next to a backend signal.
+  const beBacked = beDeps.length > 0 || others.length > 0 || beDir.length > 0 || beName;
+  return {
+    anyCode: count(/[.](js|ts|tsx|jsx|vue|svelte|html|py|go|cs|java|php|rb|kt|rs)$/i) > 0,
+    frontend: { present: fe.length > 0, hasCode: feFiles > 0 || (fe.length > 0 && staticSite), signals: fe },
+    backend: { present: be.length > 0, hasCode: beStrict > 0 || otherSrc > 0 || (beBacked && beLoose + beEntry > 0), signals: be },
+  };
+}
+
 // Starter skill folder per layer, under assets/starters/.
 const STARTERS = { frontend: 'frontend-design', backend: 'backend-design' };
 
-// Per layer: 'mirror' when the repo already has code to copy patterns from, 'starter' when it is new, null when not wanted.
-function skillModes(kind, layers, others) {
-  const has = (o, keys) => keys.some((k) => o[k].length > 0);
-  const code = {
-    frontend: has(layers.frontend, ['components', 'pages', 'services', 'routes', 'forms']),
-    backend: has(layers.backend, ['models', 'services', 'controllers', 'routes', 'middlewares', 'dto']),
+// Per layer: 'mirror' when the folder has code to copy patterns from, 'starter' when the layer is planned but empty, null when absent.
+// A folder with no signal at all gets both starters and `ask`, so the user picks.
+function skillModes(layers) {
+  const none = !layers.frontend.present && !layers.backend.present;
+  const mode = (l) => (none ? 'starter' : !l.present ? null : l.hasCode ? 'mirror' : 'starter');
+  return {
+    frontend: mode(layers.frontend),
+    backend: mode(layers.backend),
+    ask: none,
+    newProject: !layers.anyCode,
   };
-  const empty = kind === 'unknown' && !others.length && !code.frontend && !code.backend;
-  const mode = (layer) => {
-    if (empty) return 'starter';
-    if (kind !== layer && kind !== 'fullstack') return null;
-    return code[layer] ? 'mirror' : 'starter';
-  };
-  return { frontend: mode('frontend'), backend: mode('backend') };
 }
 
 function targetSpecs(root, tools, modes, force) {
@@ -386,7 +430,11 @@ function targetSpecs(root, tools, modes, force) {
     if (when === false) return;
     const abs = path.join(root, p);
     const ex = exists(abs);
-    specs.push({ path: p, owner, exists: ex, writeTo: ex && !force ? rel(root, generatedName(abs)) : p });
+    // A file that still carries scaffold comments is an unfinished draft from a fast run: complete it in place.
+    const draft = ex && /\.md$/i.test(p) && fs.readFileSync(abs, 'utf8').includes('<!-- agent-scaffold:');
+    const spec = { path: p, owner, exists: ex, writeTo: ex && !force && !draft ? rel(root, generatedName(abs)) : p };
+    if (draft) spec.draft = true;
+    specs.push(spec);
   };
   add('AGENTS.md', 'shared');
   add('CLAUDE.md', 'claude', wantClaude);
@@ -415,20 +463,21 @@ function targetSpecs(root, tools, modes, force) {
 function detect(root, args) {
   const pkgs = findPackages(root);
   const primary = pkgs[0] || null;
-  const kinds = pkgs.map((p) => p.kind);
-  const kind = kinds.includes('fullstack') || (kinds.includes('frontend') && kinds.includes('backend')) ? 'fullstack' : kinds.includes('frontend') ? 'frontend' : kinds.includes('backend') ? 'backend' : 'unknown';
+  const others = otherManifests(root);
+  const found = detectLayers(root, pkgs, others);
+  const kind = found.frontend.present && found.backend.present ? 'fullstack' : found.frontend.present ? 'frontend' : found.backend.present ? 'backend' : 'unknown';
   const git = gitFacts(root);
   const today = new Date().toISOString().slice(0, 10);
   const pm = packageManager(root);
   const testCmd = primary && primary.scripts.test ? (pm || 'npm') + ' test' : '';
   const layers = sampleLayers(root);
-  const others = otherManifests(root);
-  const modes = skillModes(kind, layers, others);
+  const modes = skillModes(found);
   return {
     root: root.replace(/\\/g, '/'),
     projectName: primary ? primary.name : path.basename(root),
     kind,
     skillModes: modes,
+    layerSignals: { frontend: found.frontend.signals, backend: found.backend.signals },
     packageManager: pm,
     packages: pkgs.map((p) => ({ dir: rel(root, p.dir) || '.', name: p.name, kind: p.kind, feFrameworks: p.feFrameworks, beFrameworks: p.beFrameworks, scripts: p.scripts, deps: p.deps })),
     otherManifests: others,
@@ -669,6 +718,29 @@ function fill(templateName, root, args) {
   return fillVars(fs.readFileSync(p, 'utf8'), vars);
 }
 
+// Fast path: everything the script can do without analysis, in one call. Content files are written as filled drafts.
+function init(root, args) {
+  const d = detect(root, args);
+  const wantClaude = args.tools === 'both' || args.tools === 'claude';
+  const wantCopilot = args.tools === 'both' || args.tools === 'copilot';
+  const results = hooks(root, args).concat(agents(root, args), starters(root, args));
+  const drafts = [
+    ['tech-stack.md.tpl', '.claude/rules/tech-stack.md', true],
+    ['design-notes.md.tpl', '.claude/rules/design-notes.md', true],
+    ['requirements.md.tpl', '.claude/rules/requirements.md', true],
+    ['code-quality.SKILL.md.tpl', '.claude/skills/code-quality/SKILL.md', true],
+    ['frontend-skills.SKILL.md.tpl', '.claude/skills/frontend-skills/SKILL.md', d.skillModes.frontend === 'mirror'],
+    ['backend-skills.SKILL.md.tpl', '.claude/skills/backend-skills/SKILL.md', d.skillModes.backend === 'mirror'],
+    ['AGENTS.md.tpl', 'AGENTS.md', true],
+    ['CLAUDE.md.tpl', 'CLAUDE.md', wantClaude],
+    ['copilot-instructions.md.tpl', '.github/copilot-instructions.md', wantCopilot],
+  ];
+  for (const row of drafts) {
+    if (row[2]) writeTarget(root, row[1], fill(row[0], root, args), args, results);
+  }
+  return wantCopilot && !args.dryRun ? results.concat(mirror(root, args)) : results;
+}
+
 // Copy the bundled starter skill (every file, licence included) for each layer that has no code yet.
 function starters(root, args) {
   const d = detect(root, args);
@@ -730,12 +802,14 @@ function main() {
       process.stdout.write(JSON.stringify(write(resolveRoot(args._[1]), args._[2], args), null, 2) + '\n');
     } else if (cmd === 'report') {
       process.stdout.write(report(resolveRoot(args._[1]), args) + '\n');
+    } else if (cmd === 'init') {
+      process.stdout.write(JSON.stringify(init(resolveRoot(args._[1]), args), null, 2) + '\n');
     } else if (cmd === 'starters') {
       process.stdout.write(JSON.stringify(starters(resolveRoot(args._[1]), args), null, 2) + '\n');
     } else if (cmd === 'quality') {
       process.stdout.write(JSON.stringify(quality(resolveRoot(args._[1])), null, 2) + '\n');
     } else {
-      process.stderr.write('usage: scaffold.js <detect|hooks|agents|mirror|fill|write|report|quality|starters> ... (see file header)\n');
+      process.stderr.write('usage: scaffold.js <detect|init|hooks|agents|mirror|fill|write|report|quality|starters> ... (see file header)\n');
       process.exit(1);
     }
   } catch (e) {
