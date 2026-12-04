@@ -49,11 +49,16 @@ Then type `claude` or `copilot` and follow the sign-in steps on screen. Type `/e
 
 ### Step 3 - Install the songkit plugin
 
-**For Claude Code**, one command:
+**For Claude Code**, install it for one project. Go into the project folder first, then run the install:
 
 ```bash
-claude plugin install songkit --marketplace ejtx16/claude-code-copilot-cli-agentic-coding-skill
+cd path/to/your-project
+claude plugin install songkit --marketplace ejtx16/claude-code-copilot-cli-agentic-coding-skill --scope project
 ```
+
+- The plugin is switched on in this project only. Other folders on your computer are not affected.
+- It saves the choice in `.claude/settings.json` inside the project. Commit that file so the project remembers the choice; each teammate runs the same command once on their own computer.
+- Want it in every project instead? Run the same command without `--scope project`.
 
 **For Copilot CLI**, two commands, one after the other:
 
@@ -62,6 +67,8 @@ copilot plugin marketplace add ejtx16/claude-code-copilot-cli-agentic-coding-ski
 copilot plugin install songkit@songkit
 ```
 
+Copilot CLI has no per-project install: the plugin is available in every folder for your user account.
+
 ### Step 4 - Check it worked
 
 ```bash
@@ -69,11 +76,11 @@ claude plugin list
 copilot plugin list
 ```
 
-Run the one for your tool. You should see **songkit** in the list.
+Run the one for your tool, from inside your project folder. You should see **songkit** in the list. For Claude Code it shows `Scope: project` and `enabled`; in any other folder it shows as disabled, which is expected.
 
 ### Step 5 - Try it
 
-1. In the terminal, go to one of your projects: `cd path/to/your-project`
+1. In the terminal, stay in (or go to) the project you installed it for: `cd path/to/your-project`
 2. Start your tool: `claude` or `copilot`
 3. Type: *"Set up Claude and Copilot for this repo, dry run first."*
 
@@ -87,14 +94,25 @@ It shows the files it would create without changing anything. Say "go ahead" whe
 | `npm` "is not recognized" | Node.js is missing. Redo Step 1. |
 | `Marketplace "songkit" already registered` | Not a problem: that step was already done on this computer. Skip it and run `copilot plugin install songkit@songkit`, or the commands under "Updating later" if the plugin is already installed. |
 | You installed it earlier under the old name `ai-kit` | Remove the old one, then redo Step 3. Claude Code: `claude plugin uninstall ai-kit@ai-kit` and `claude plugin marketplace remove ai-kit`. Copilot CLI: `copilot plugin uninstall ai-kit` and `copilot plugin marketplace remove ai-kit`. |
+| Claude Code shows songkit as "disabled", or the `/songkit:` commands are missing | You are outside the project you installed it for. `cd` into that project, or run the Step 3 command again inside the new project. |
+| You installed it for every project before and now want one project only | `claude plugin uninstall songkit@songkit --scope user`, then run the Step 3 command inside the project. |
 | Plugin not in the list | Run the Step 3 commands again and read the last message they print. |
 | Permission error on Mac/Linux during `npm install -g` | Run the same command with `sudo` in front, or install Node with nvm: <https://github.com/nvm-sh/nvm> |
 | It does not react to your request | Restart the tool inside your project folder, then use the command instead: `/songkit:agent-scaffold both` (Claude Code). |
 
 ### Updating later
 
+Claude Code (run inside the project):
+
 ```bash
 claude plugin marketplace update songkit
+claude plugin update songkit@songkit --scope project
+```
+
+Copilot CLI:
+
+```bash
+copilot plugin marketplace update songkit
 copilot plugin update songkit
 ```
 

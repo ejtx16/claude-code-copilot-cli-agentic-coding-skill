@@ -16,8 +16,8 @@ It never deletes or replaces your files. If a file it wants to create already ex
 ## Before you start
 
 1. Install Node.js 18 or newer and git.
-2. Install the `songkit` plugin (see the main README).
-3. Open a terminal (Command Prompt, PowerShell or Terminal on Mac) **inside the project folder** you want to set up.
+2. Open a terminal (Command Prompt, PowerShell or Terminal on Mac) **inside the project folder** you want to set up.
+3. Install the `songkit` plugin for this project (see the main README; in Claude Code it is installed per project).
 4. Start your AI tool: type `claude` or `copilot` and press Enter.
 
 ## How to start it
