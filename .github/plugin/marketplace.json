@@ -9,7 +9,7 @@
       "name": "ai-kittle",
       "source": "./",
       "description": "Agent skills for Claude Code and GitHub Copilot: agent-scaffold (repo bootstrap with guard hooks, skills, sub-agents, CLAUDE.md/AGENTS.md) and code-quality (quality gates and change review).",
-      "version": "0.7.1"
+      "version": "0.7.2"
     }
   ]
 }

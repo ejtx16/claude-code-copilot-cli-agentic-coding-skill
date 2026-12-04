@@ -110,7 +110,7 @@ node "$S/verify.js" .
 node "$S/scaffold.js" report .
 ```
 
-`verify.js` tests the installed guard and the hook wiring and lists pending `.generated` files. Fix any failure before reporting. Then tell the user:
+`verify.js` tests the installed guard and the hook wiring and lists pending `.generated` files. Fix any failure before reporting. Your final message must contain all four parts below; a short summary does not replace them, and every file is named by its path:
 
 1. Every file in a table: path, action (written / generated / merged / unchanged), owner (claude / copilot / shared).
 2. Pending merges: each `.generated` file and what to take from it (for `AGENTS.md` and `CLAUDE.md`: keep their content, add the rule imports, hooks, skills and sub-agents sections).
