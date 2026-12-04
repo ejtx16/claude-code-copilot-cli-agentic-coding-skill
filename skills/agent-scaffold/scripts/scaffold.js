@@ -67,7 +67,7 @@ const QUALITY_TOOLS = [
 const CI_CONFIGS = ['.gitlab-ci.yml', 'azure-pipelines.yml', 'Jenkinsfile', '.circleci/config.yml', 'bitbucket-pipelines.yml'];
 
 function parseArgs(argv) {
-  const out = { _: [], tools: 'both', force: false, dryRun: false, vars: {}, from: '', layers: '' };
+  const out = { _: [], tools: 'both', force: false, dryRun: false, vars: {}, from: '', layers: '', with: '' };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--force') out.force = true;
@@ -75,6 +75,7 @@ function parseArgs(argv) {
     else if (a === '--tools') out.tools = argv[++i] || 'both';
     else if (a === '--from') out.from = argv[++i] || '';
     else if (a === '--layers') out.layers = argv[++i] || '';
+    else if (a === '--with') out.with = argv[++i] || '';
     else if (a === '--vars') {
       while (argv[i + 1] && !argv[i + 1].startsWith('--')) {
         const parts = argv[++i].split('=');
@@ -477,6 +478,54 @@ function unionArray(a, b) {
   return out;
 }
 
+// Extra plugins a repo can opt into with --with <name>; declared in repo settings so each tool offers them, never installed here.
+const OPTIONAL_PLUGINS = {
+  caveman: { id: 'caveman@caveman', marketplace: 'caveman', source: { source: 'github', repo: 'JuliusBrussee/caveman' } },
+};
+
+function wantedPlugins(args) {
+  const names = String(args.with || '').split(',').map((n) => n.trim()).filter(Boolean);
+  for (const n of names) {
+    if (!OPTIONAL_PLUGINS[n]) throw new Error('unknown --with plugin: ' + n + '. Available: ' + Object.keys(OPTIONAL_PLUGINS).join(', '));
+  }
+  return names.map((n) => OPTIONAL_PLUGINS[n]);
+}
+
+function declarePlugins(settings, plugins) {
+  for (const p of plugins) {
+    settings.extraKnownMarketplaces = settings.extraKnownMarketplaces || {};
+    if (!settings.extraKnownMarketplaces[p.marketplace]) settings.extraKnownMarketplaces[p.marketplace] = { source: p.source };
+    settings.enabledPlugins = settings.enabledPlugins || {};
+    if (settings.enabledPlugins[p.id] === undefined) settings.enabledPlugins[p.id] = true;
+  }
+}
+
+// Copilot reads repo plugin defaults from .github/copilot/settings.json; merge, never replace.
+function mergeCopilotPlugins(root, args, results) {
+  const plugins = wantedPlugins(args);
+  if (!plugins.length) return;
+  const relPath = '.github/copilot/settings.json';
+  const abs = path.join(root, relPath);
+  const had = exists(abs);
+  const current = had ? readJson(abs) : {};
+  if (!current) {
+    results.push({ target: relPath, action: 'skipped', wroteTo: relPath, note: 'existing file is not valid JSON; add enabledPlugins by hand' });
+    return;
+  }
+  const merged = JSON.parse(JSON.stringify(current));
+  declarePlugins(merged, plugins);
+  const text = JSON.stringify(merged, null, 2) + '\n';
+  if (had && fs.readFileSync(abs, 'utf8') === text) {
+    results.push({ target: relPath, action: 'unchanged', wroteTo: relPath });
+    return;
+  }
+  if (!args.dryRun) {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, text);
+  }
+  results.push({ target: relPath, action: (args.dryRun ? 'dry-run:' : '') + (had ? 'merged' : 'written'), wroteTo: relPath });
+}
+
 function mergeSettings(root, args, results) {
   const fragment = readJson(path.join(ASSETS, 'hooks', 'claude.settings.fragment.json'));
   const relPath = '.claude/settings.json';
@@ -496,6 +545,7 @@ function mergeSettings(root, args, results) {
   for (const key of ['deny', 'ask']) merged.permissions[key] = unionArray(merged.permissions[key], fragment.permissions[key]);
   merged.hooks = merged.hooks || {};
   for (const event of Object.keys(fragment.hooks)) merged.hooks[event] = unionArray(merged.hooks[event], fragment.hooks[event]);
+  declarePlugins(merged, wantedPlugins(args));
   const content = JSON.stringify(merged, null, 2) + '\n';
   const before = had ? fs.readFileSync(abs, 'utf8') : '';
   if (before === content) {
@@ -517,6 +567,7 @@ function hooks(root, args) {
     writeTarget(root, '.claude/hooks/' + f, fs.readFileSync(path.join(ASSETS, 'hooks', f), 'utf8'), args, results);
   }
   if (wantClaude) mergeSettings(root, args, results);
+  if (wantCopilot) mergeCopilotPlugins(root, args, results);
   if (wantCopilot) writeTarget(root, '.github/hooks/agent-guard.json', fs.readFileSync(path.join(ASSETS, 'hooks', 'copilot.hooks.json'), 'utf8'), args, results);
   const logDir = path.join(root, 'docs', 'activity-log');
   if (!exists(logDir)) {

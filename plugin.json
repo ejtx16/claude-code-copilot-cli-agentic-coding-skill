@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "ai-kit",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Agent skills for Claude Code and GitHub Copilot. agent-scaffold sets a repo up for AI agents (instructions, guard hooks, frontend/backend and code-quality skills, git-reconciler sub-agent, CLAUDE.md/AGENTS.md). code-quality runs the repo's quality gates and reviews changes against a checklist.",
   "author": { "name": "James Tomes Platino" },
   "license": "MIT",

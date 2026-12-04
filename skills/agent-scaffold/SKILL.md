@@ -11,6 +11,7 @@ Generate the agent bootstrap for the repository in the current working directory
 
 - `S="<SKILL_DIR>/scripts"`, where `SKILL_DIR` is the directory containing this SKILL.md. Every command is `node <script>`, the same on Windows and macOS.
 - Arguments: `claude | copilot | both` (default `both`), `--force`, `--dry-run`. Pass them to every script call.
+- `--with caveman` (only when the user asks for it): pass it to the `hooks` call. It declares the caveman plugin in `.claude/settings.json` and `.github/copilot/settings.json`; nothing is installed. In the report, say each person is offered the plugin when they next start the tool in this repo, and that it makes the AI answer in a terse style.
 - File formats are in `references/claude-code-formats.md` and `references/copilot-cli-formats.md`. Read them only when you need to reason about a generated file; do not re-derive formats from memory.
 
 ## Questions only
