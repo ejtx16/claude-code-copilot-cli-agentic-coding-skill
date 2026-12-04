@@ -93,7 +93,6 @@ It shows the files it would create without changing anything. Say "go ahead" whe
 | `claude` or `copilot` "is not recognized" / "command not found" | Close and reopen the terminal. Still failing? Redo Step 2. |
 | `npm` "is not recognized" | Node.js is missing. Redo Step 1. |
 | `Marketplace "songkit" already registered` | Not a problem: that step was already done on this computer. Skip it and run `copilot plugin install songkit@songkit`, or the commands under "Updating later" if the plugin is already installed. |
-| You installed it earlier under the old name `ai-kit` | Remove the old one, then redo Step 3. Claude Code: `claude plugin uninstall ai-kit@ai-kit` and `claude plugin marketplace remove ai-kit`. Copilot CLI: `copilot plugin uninstall ai-kit` and `copilot plugin marketplace remove ai-kit`. |
 | Claude Code shows songkit as "disabled", or the `/songkit:` commands are missing | You are outside the project you installed it for. `cd` into that project, or run the Step 3 command again inside the new project. |
 | You installed it for every project before and now want one project only | `claude plugin uninstall songkit@songkit --scope user`, then run the Step 3 command inside the project. |
 | Plugin not in the list | Run the Step 3 commands again and read the last message they print. |
@@ -124,7 +123,10 @@ More ways to start each skill, with all options: [agent-scaffold](skills/agent-s
 | --- | --- | --- |
 | Set up a project for AI (preview first) | `/songkit:agent-scaffold both --dry-run` | "Scaffold the agent config for this repo, dry run first." |
 | Set it up for real | `/songkit:agent-scaffold both` | "Scaffold the agent config for this repo." |
+| Set it up in a few seconds (draft notes) | `/songkit:agent-scaffold both --fast` | "Scaffold the agent config for this repo, fast mode." |
 | Check your code before a commit | `/songkit:code-quality` | "Run a code quality check on my changes." |
+
+`--fast` sets up the safety guard and writes draft notes without reading your code. Run it again without `--fast` later and the AI completes the notes. A brand-new project uses this mode automatically.
 
 ## What gets blocked
 
@@ -137,6 +139,25 @@ More ways to start each skill, with all options: [agent-scaffold](skills/agent-s
 Less severe actions (deleting a single file, `git clean`, removing a branch) just ask you to confirm first, instead of blocking outright.
 
 This is a safety net, not a lock: it catches the common cases, not every possible trick. Always start `claude` or `copilot` from your project's main folder so the guard can find its files.
+
+## Rebrand it (white label)
+
+Want the plugin under your own name, in your own repository? One command renames it everywhere (manifests, commands, README, licence holder):
+
+```bash
+node scripts/rebrand.js --name acme-kit --owner "Acme Corp" --repo acme/acme-kit --copyright "Acme Corp" --overview none
+```
+
+| Option | What it sets |
+| --- | --- |
+| `--name` | Plugin and marketplace name. Commands become `/acme-kit:agent-scaffold`; the install id becomes `acme-kit@acme-kit`. Lowercase letters, digits and hyphens only |
+| `--owner` | Author / owner shown in the plugin manifests |
+| `--repo` | Where people install from: `owner/repo` on GitHub, or a full git URL for another host |
+| `--copyright` | Copyright holder in `LICENSE` |
+| `--overview` | Link to your own plain-English overview page, or `none` to remove the link |
+| `--dry-run` | Lists the files that would change, writes nothing |
+
+Leave an option out to keep its current value. The current values are stored in `brand.json`, so you can run the command again later. Afterwards run `node skills/agent-scaffold/scripts/verify.js --self`, then commit and push to your repository.
 
 ## For plugin developers
 
