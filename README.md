@@ -7,6 +7,8 @@ A plugin for AI coding assistants (Claude Code and GitHub Copilot) that carries 
 | `agent-scaffold` | Point it at any repo and it sets up everything the AI needs to work there safely: project docs for the AI to read, a safety guard, and a couple of helpers. Frontend and backend guides copy your existing code structure; a brand-new project gets starter guides instead (`frontend-design` from Anthropic, `backend-design` for general best practices) |
 | `code-quality` | Runs the repo's own lint, format, typecheck, test and build commands, reviews the changes against a checklist, fixes what is safe to fix and reports the rest. Works in any repo with no setup |
 
+**Why it exists:** to teach the basics (`CLAUDE.md`, `AGENTS.md`, rules, hooks, sub-agents, skills, plugins) with small working examples, and to give any team a starter template to make its own. [Read the goal](docs/goal.md).
+
 **Not a developer?** [Read the plain-English overview](https://claude.ai/code/artifact/40264c5b-bd89-4685-bc5c-1903c4e1b815) - what this sets up and what it stops the AI from doing, no jargon.
 
 **New to this?** A quick glossary:
@@ -94,7 +96,6 @@ It shows the files it would create without changing anything. Say "go ahead" whe
 | `npm` "is not recognized" | Node.js is missing. Redo Step 1. |
 | `Marketplace "ai-kittle" already registered` | Not a problem: that step was already done on this computer. Skip it and run `copilot plugin install ai-kittle@ai-kittle`, or the commands under "Updating later" if the plugin is already installed. |
 | Claude Code shows ai-kittle as "disabled", or the `/ai-kittle:` commands are missing | You are outside the project you installed it for. `cd` into that project, or run the Step 3 command again inside the new project. |
-| You installed it for every project before and now want one project only | `claude plugin uninstall ai-kittle@ai-kittle --scope user`, then run the Step 3 command inside the project. |
 | Plugin not in the list | Run the Step 3 commands again and read the last message they print. |
 | Permission error on Mac/Linux during `npm install -g` | Run the same command with `sudo` in front, or install Node with nvm: <https://github.com/nvm-sh/nvm> |
 | It does not react to your request | Restart the tool inside your project folder, then use the command instead: `/ai-kittle:agent-scaffold both` (Claude Code). |
@@ -162,7 +163,5 @@ Leave an option out to keep its current value. The current values are stored in 
 ## For plugin developers
 
 - Load your local copy without installing: clone the repo, then `claude --plugin-dir .` or `copilot --plugin-dir .`.
-- Or add the folder as a marketplace (`/plugin marketplace add /path/to/ai-kittle`). A folder marketplace is loaded live, so a `git pull` is picked up the next time you start the tool.
 - VS Code and the GitHub Copilot app: add this repo as a plugin marketplace under **Customize**, then install `ai-kittle`. The package follows the Agent Plugins 1.0 layout (`plugin.json`, `skills/`, `com.github.copilot/`, `.github/plugin/marketplace.json`).
 - How the plugin is packaged for each tool: [docs/plugin-packaging.md](docs/plugin-packaging.md).
-- After changing the plugin run `node skills/agent-scaffold/scripts/verify.js --self` and `claude plugin validate .`. Raise `version` in both `plugin.json` files and in `.github/plugin/marketplace.json` when you release, or people who installed it keep the old copy; the self-check fails when the three disagree.
