@@ -1,4 +1,4 @@
-# ai-kit
+# songkit
 
 A plugin for AI coding assistants (Claude Code and GitHub Copilot) that carries two skills:
 
@@ -47,19 +47,19 @@ Pick the one you use. You can use both.
 
 Then type `claude` or `copilot` and follow the sign-in steps on screen. Type `/exit` when done.
 
-### Step 3 - Install the ai-kit plugin
+### Step 3 - Install the songkit plugin
 
 **For Claude Code**, one command:
 
 ```bash
-claude plugin install ai-kit --marketplace ejtx16/claude-code-copilot-cli-agentic-coding-skill
+claude plugin install songkit --marketplace ejtx16/claude-code-copilot-cli-agentic-coding-skill
 ```
 
 **For Copilot CLI**, two commands, one after the other:
 
 ```bash
 copilot plugin marketplace add ejtx16/claude-code-copilot-cli-agentic-coding-skill
-copilot plugin install ai-kit@ai-kit
+copilot plugin install songkit@songkit
 ```
 
 ### Step 4 - Check it worked
@@ -69,7 +69,7 @@ claude plugin list
 copilot plugin list
 ```
 
-Run the one for your tool. You should see **ai-kit** in the list.
+Run the one for your tool. You should see **songkit** in the list.
 
 ### Step 5 - Try it
 
@@ -85,16 +85,17 @@ It shows the files it would create without changing anything. Say "go ahead" whe
 | --- | --- |
 | `claude` or `copilot` "is not recognized" / "command not found" | Close and reopen the terminal. Still failing? Redo Step 2. |
 | `npm` "is not recognized" | Node.js is missing. Redo Step 1. |
-| `Marketplace "ai-kit" already registered` | Not a problem: that step was already done on this computer. Skip it and run `copilot plugin install ai-kit@ai-kit`, or the commands under "Updating later" if the plugin is already installed. |
+| `Marketplace "songkit" already registered` | Not a problem: that step was already done on this computer. Skip it and run `copilot plugin install songkit@songkit`, or the commands under "Updating later" if the plugin is already installed. |
+| You installed it earlier under the old name `ai-kit` | Remove the old one, then redo Step 3. Claude Code: `claude plugin uninstall ai-kit@ai-kit` and `claude plugin marketplace remove ai-kit`. Copilot CLI: `copilot plugin uninstall ai-kit` and `copilot plugin marketplace remove ai-kit`. |
 | Plugin not in the list | Run the Step 3 commands again and read the last message they print. |
 | Permission error on Mac/Linux during `npm install -g` | Run the same command with `sudo` in front, or install Node with nvm: <https://github.com/nvm-sh/nvm> |
-| It does not react to your request | Restart the tool inside your project folder, then use the command instead: `/ai-kit:agent-scaffold both` (Claude Code). |
+| It does not react to your request | Restart the tool inside your project folder, then use the command instead: `/songkit:agent-scaffold both` (Claude Code). |
 
 ### Updating later
 
 ```bash
-claude plugin marketplace update ai-kit
-copilot plugin update ai-kit
+claude plugin marketplace update songkit
+copilot plugin update songkit
 ```
 
 ## Use
@@ -103,9 +104,9 @@ More ways to start each skill, with all options: [agent-scaffold](skills/agent-s
 
 | You want to | In Claude Code type | In Copilot CLI just ask |
 | --- | --- | --- |
-| Set up a project for AI (preview first) | `/ai-kit:agent-scaffold both --dry-run` | "Scaffold the agent config for this repo, dry run first." |
-| Set it up for real | `/ai-kit:agent-scaffold both` | "Scaffold the agent config for this repo." |
-| Check your code before a commit | `/ai-kit:code-quality` | "Run a code quality check on my changes." |
+| Set up a project for AI (preview first) | `/songkit:agent-scaffold both --dry-run` | "Scaffold the agent config for this repo, dry run first." |
+| Set it up for real | `/songkit:agent-scaffold both` | "Scaffold the agent config for this repo." |
+| Check your code before a commit | `/songkit:code-quality` | "Run a code quality check on my changes." |
 
 ## What gets blocked
 
@@ -122,7 +123,7 @@ This is a safety net, not a lock: it catches the common cases, not every possibl
 ## For plugin developers
 
 - Load your local copy without installing: clone the repo, then `claude --plugin-dir .` or `copilot --plugin-dir .`.
-- Or add the folder as a marketplace (`/plugin marketplace add /path/to/ai-kit`). A folder marketplace is loaded live, so a `git pull` is picked up the next time you start the tool.
-- VS Code and the GitHub Copilot app: add this repo as a plugin marketplace under **Customize**, then install `ai-kit`. The package follows the Agent Plugins 1.0 layout (`plugin.json`, `skills/`, `com.github.copilot/`, `.github/plugin/marketplace.json`).
+- Or add the folder as a marketplace (`/plugin marketplace add /path/to/songkit`). A folder marketplace is loaded live, so a `git pull` is picked up the next time you start the tool.
+- VS Code and the GitHub Copilot app: add this repo as a plugin marketplace under **Customize**, then install `songkit`. The package follows the Agent Plugins 1.0 layout (`plugin.json`, `skills/`, `com.github.copilot/`, `.github/plugin/marketplace.json`).
 - How the plugin is packaged for each tool: [docs/plugin-packaging.md](docs/plugin-packaging.md).
 - After changing the plugin run `node skills/agent-scaffold/scripts/verify.js --self` and `claude plugin validate .`. Raise `version` in both `plugin.json` files and in `.github/plugin/marketplace.json` when you release, or people who installed it keep the old copy; the self-check fails when the three disagree.

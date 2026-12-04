@@ -1,11 +1,11 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
-  "name": "ai-kit",
-  "description": "Marketplace exposing the ai-kit plugin.",
+  "name": "songkit",
+  "description": "Marketplace exposing the songkit plugin.",
   "owner": { "name": "James Tomes Platino" },
   "plugins": [
     {
-      "name": "ai-kit",
+      "name": "songkit",
       "description": "Agent skills for Claude Code and GitHub Copilot: agent-scaffold (repo bootstrap with guard hooks, skills, sub-agents, CLAUDE.md/AGENTS.md) and code-quality (quality gates and change review).",
       "source": "./",
       "category": "productivity"

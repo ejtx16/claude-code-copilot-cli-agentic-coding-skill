@@ -16,7 +16,7 @@ It never deletes or replaces your files. If a file it wants to create already ex
 ## Before you start
 
 1. Install Node.js 18 or newer and git.
-2. Install the `ai-kit` plugin (see the main README).
+2. Install the `songkit` plugin (see the main README).
 3. Open a terminal (Command Prompt, PowerShell or Terminal on Mac) **inside the project folder** you want to set up.
 4. Start your AI tool: type `claude` or `copilot` and press Enter.
 
@@ -38,7 +38,7 @@ If you only ask *how*, it explains first and writes nothing until you say yes.
 ### Option 2: type the command (Claude Code only)
 
 ```
-/ai-kit:agent-scaffold both
+/songkit:agent-scaffold both
 ```
 
 You can change the last word:
@@ -53,7 +53,7 @@ You can change the last word:
 | add `--with caveman` | also suggests the [caveman](https://github.com/JuliusBrussee/caveman) plugin for this project (it makes the AI answer in short, terse sentences). Nothing is installed for you: the AI tool offers it the next time someone opens the project |
 | add `--force` | replaces existing files instead of saving `.generated` copies (use with care) |
 
-**First time? Try a preview:** `/ai-kit:agent-scaffold both --dry-run`
+**First time? Try a preview:** `/songkit:agent-scaffold both --dry-run`
 
 ## When it's done
 

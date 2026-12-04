@@ -29,15 +29,15 @@ Two formats. A root `plugin.json` whose `$schema` is exactly `https://agent-plug
 
 ```json
 {
-  "name": "ai-kit",
+  "name": "songkit",
   "owner": { "name": "..." },
   "metadata": { "description": "..." },
-  "plugins": [ { "name": "ai-kit", "source": "./", "description": "...", "version": "0.2.0" } ]
+  "plugins": [ { "name": "songkit", "source": "./", "description": "...", "version": "0.2.0" } ]
 }
 ```
 
 - Required: `name` (this, not the repo name, is the marketplace id), `owner.name`, and per plugin `name` and `source`. `source` is a path relative to the repo root or `{ "source": "github", "repo": "owner/repo", "ref": "v1.0.0", "path": "plugins/x" }`, with an optional 40-character `sha` to pin.
-- The plugin id used by install and by settings is `<plugin>@<marketplace>`; here both are `ai-kit`, so `ai-kit@ai-kit`.
+- The plugin id used by install and by settings is `<plugin>@<marketplace>`; here both are `songkit`, so `songkit@songkit`.
 
 ### Install and test
 
@@ -68,7 +68,7 @@ copilot --plugin-dir <path>       # load for one session without installing
 | MCP and LSP servers | `.mcp.json`, `.lsp.json` | At the plugin root |
 
 ```json
-{ "name": "ai-kit", "description": "...", "version": "0.2.0", "author": { "name": "..." }, "license": "MIT", "keywords": ["..."] }
+{ "name": "songkit", "description": "...", "version": "0.2.0", "author": { "name": "..." }, "license": "MIT", "keywords": ["..."] }
 ```
 
 - `name` is the only required field: kebab-case, no spaces, `@` or `:`, and not starting with `claude-`, `anthropic-`, `anthropics-` or `cc-plugin-`. It is the install id and the prefix of every skill and agent, so a rename breaks existing installs; `displayName` changes only the label users see. Unknown keys are dropped with a validate warning.
@@ -76,4 +76,4 @@ copilot --plugin-dir <path>       # load for one session without installing
 - `${CLAUDE_PLUGIN_ROOT}`, `${CLAUDE_PLUGIN_DATA}` and `${CLAUDE_PROJECT_DIR}` are substituted in skill content, hook commands and MCP/LSP config, but are not set in commands run through the Bash tool.
 - Marketplace: `.claude-plugin/marketplace.json` with `name` (unique; reserved names such as `claude-plugins-official` are refused), `owner.name` and `plugins: [{ "name", "source" }]`. `"source": "./"` is a plugin at the repo root. Keep the entry name equal to the manifest name; `verify.js --self` checks it.
 - Check and try: `claude plugin validate .` (add `--strict` to fail on warnings), `claude --plugin-dir .` for one session, `/reload-plugins` after an edit.
-- Install: `/plugin marketplace add <path | owner/repo | git URL>` then `/plugin install <plugin>@<marketplace>` (here `ai-kit@ai-kit`); update with `claude plugin update <plugin>@<marketplace>`.
+- Install: `/plugin marketplace add <path | owner/repo | git URL>` then `/plugin install <plugin>@<marketplace>` (here `songkit@songkit`); update with `claude plugin update <plugin>@<marketplace>`.

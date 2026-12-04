@@ -13,7 +13,7 @@ It plays it safe: it never installs new tools, never skips or deletes a failing 
 
 ## Before you start
 
-1. Install the `ai-kit` plugin (see the main README).
+1. Install the `songkit` plugin (see the main README).
 2. Open a terminal **inside your project folder**.
 3. Start your AI tool: type `claude` or `copilot` and press Enter.
 
@@ -34,7 +34,7 @@ Type any of these in plain English:
 ### Option 2: type the command (Claude Code only)
 
 ```
-/ai-kit:code-quality
+/songkit:code-quality
 ```
 
 You can add one of these after it:
@@ -46,7 +46,7 @@ You can add one of these after it:
 | a folder or file, e.g. `src/api` | checks only that part |
 | `--no-fix` | only reports problems; changes nothing |
 
-**Nervous about changes? Start with:** `/ai-kit:code-quality --no-fix`
+**Nervous about changes? Start with:** `/songkit:code-quality --no-fix`
 
 ## Good to know
 
