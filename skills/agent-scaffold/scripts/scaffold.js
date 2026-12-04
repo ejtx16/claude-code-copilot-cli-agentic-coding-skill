@@ -177,24 +177,38 @@ function packageInfo(dir) {
   return Object.assign({ dir, name: pkg.name || path.basename(dir), scripts: pkg.scripts || {}, deps, keys: Object.keys(pkg) }, detectKind(deps));
 }
 
+// Sub-folders of a directory, skipping ignored and dot folders.
+function subDirs(dir) {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isDirectory() && !IGNORE_DIRS.has(e.name) && !e.name.startsWith('.'))
+      .map((e) => path.join(dir, e.name));
+  } catch (e) {
+    return [];
+  }
+}
+
+// Root package, declared workspaces ("dir" or "dir/*"), the usual monorepo folders, and any top-level folder with its own package.json.
 function findPackages(root) {
-  const pkgs = [];
   const rootPkg = packageInfo(root);
-  if (rootPkg) pkgs.push(rootPkg);
-  for (const ws of ['packages', 'apps', 'services', 'libs']) {
-    const wsDir = path.join(root, ws);
-    if (!exists(wsDir)) continue;
-    let entries = [];
-    try {
-      entries = fs.readdirSync(wsDir, { withFileTypes: true });
-    } catch (e) {
-      continue;
-    }
-    for (const e of entries) {
-      if (!e.isDirectory()) continue;
-      const info = packageInfo(path.join(wsDir, e.name));
-      if (info) pkgs.push(info);
-    }
+  const raw = readJson(path.join(root, 'package.json')) || {};
+  const declared = Array.isArray(raw.workspaces) ? raw.workspaces : (raw.workspaces && raw.workspaces.packages) || [];
+  let dirs = [];
+  for (const w of declared) {
+    const clean = String(w).replace(/\\/g, '/').replace(/\/+$/, '');
+    if (/\/\*\*?$/.test(clean)) dirs = dirs.concat(subDirs(path.join(root, clean.replace(/\/\*\*?$/, ''))));
+    else if (!clean.includes('*')) dirs.push(path.join(root, clean));
+  }
+  for (const ws of ['packages', 'apps', 'services', 'libs']) dirs = dirs.concat(subDirs(path.join(root, ws)));
+  dirs = dirs.concat(subDirs(root));
+  const pkgs = rootPkg ? [rootPkg] : [];
+  const seen = new Set([path.resolve(root)]);
+  for (const d of dirs) {
+    const key = path.resolve(d);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const info = packageInfo(d);
+    if (info) pkgs.push(info);
   }
   return pkgs;
 }
@@ -258,34 +272,50 @@ function docCandidates(root) {
 }
 
 // Sample a few representative files per architectural layer so the skill can lift
-// real snippets instead of inventing them.
-function sampleLayers(root) {
-  const files = walk(root, { maxDepth: 7, limit: 8000 }).filter((f) => /\.(js|ts|tsx|jsx|vue|svelte|html|scss|css|py|go|cs|java|php|rb|kt)$/i.test(f));
+// real snippets instead of inventing them. Files under a frontend package or folder are
+// never offered as backend samples, and the other way round.
+function sampleLayers(root, pkgs) {
+  const SRC = '(js|ts|py|go|cs|java|php|rb|kt)';
+  const files = walk(root, { maxDepth: 7, limit: 8000 }).filter((f) => /\.(js|ts|tsx|jsx|vue|svelte|html|scss|css|py|go|cs|java|php|rb|kt|prisma)$/i.test(f));
   const relFiles = files.map((f) => rel(root, f)).sort((a, b) => a.length - b.length);
-  const pickBy = (re, n) => relFiles.filter((f) => re.test(f)).slice(0, n || 3);
+  const prefix = (p) => rel(root, p.dir) + '/';
+  const own = (pkgs || []).filter((p) => path.resolve(p.dir) !== path.resolve(root));
+  const feDirs = own.filter((p) => p.kind === 'frontend').map(prefix);
+  const beDirs = own.filter((p) => p.kind === 'backend').map(prefix);
+  const FE_NAME = /^(frontend|front-end|client|web|ui|www)\//i;
+  const BE_NAME = /^(backend|back-end|server|api)\//i;
+  const isFe = (f) => feDirs.some((d) => f.startsWith(d)) || FE_NAME.test(f);
+  const isBe = (f) => beDirs.some((d) => f.startsWith(d)) || BE_NAME.test(f);
+  const feFiles = relFiles.filter((f) => !isBe(f));
+  const beFiles = relFiles.filter((f) => !isFe(f));
+  const pick = (list) => (re, n) => list.filter((f) => re.test(f)).slice(0, n || 3);
+  const be = pick(beFiles);
+  const fe = pick(feFiles);
+  // Folder convention (controllers/x.ts) or file-name convention (x.controller.ts).
+  const layer = (folders, suffixes) => new RegExp('(^|/)(' + folders + ')/.*\\.' + SRC + '$|\\.(' + suffixes + ')\\.' + SRC + '$', 'i');
   return {
     backend: {
-      entry: pickBy(/^(src\/)?(server|app|index|main|manage|program)\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
-      models: pickBy(/[\\/](models?|entities|schemas?)[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
-      services: pickBy(/[\\/]services?[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
-      controllers: pickBy(/[\\/]controllers?[\\/].*\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
-      routes: pickBy(/[\\/](routes?|routers?)[\\/].*\.(js|ts|py|go|cs|java|php|rb|kt)$/i),
-      middlewares: pickBy(/[\\/]middlewares?[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
-      dto: pickBy(/[\\/]dtos?[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
-      config: pickBy(/[\\/]config[\\/][^\\/]+\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
-      tests: pickBy(/\.(test|spec)\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
-      graphql: pickBy(/schema\.(js|ts|graphql)$|[\\/]types?[\\/].*\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
+      entry: be(new RegExp('^([^/]+/)?(src/)?(server|app|index|main|manage|program)\\.' + SRC + '$', 'i'), 2),
+      models: be(new RegExp('(^|/)(models?|entities)/[^/]+\\.' + SRC + '$|\\.(model|entity)\\.' + SRC + '$|(^|/)schema\\.prisma$', 'i')),
+      services: be(layer('services?', 'service')),
+      controllers: be(layer('controllers?', 'controller')),
+      routes: be(new RegExp('(^|/)(routes?|routers?)/.*\\.' + SRC + '$|\\.(routes?|router)\\.' + SRC + '$|(^|/)routes\\.' + SRC + '$', 'i')),
+      middlewares: be(layer('middlewares?', 'middleware'), 2),
+      dto: be(layer('dtos?|validators?|schemas?', 'dto|schema|validator'), 2),
+      config: be(new RegExp('(^|/)config/[^/]+\\.' + SRC + '$', 'i'), 2),
+      tests: be(new RegExp('\\.(test|spec)\\.' + SRC + '$|_test\\.' + SRC + '$|(^|/)test_[^/]+\\.py$', 'i'), 2),
+      graphql: be(/schema\.(js|ts|graphql)$|(^|\/)types?\/.*\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
     },
     frontend: {
-      components: pickBy(/\.component\.(ts|html|scss)$|[\\/]components?[\\/][^\\/]+\.(tsx|jsx|vue|svelte)$/i, 4),
-      pages: pickBy(/[\\/](pages?|views?|screens?)[\\/].*\.(ts|tsx|jsx|vue|svelte|html)$/i, 3),
-      services: pickBy(/\.service\.ts$|[\\/](api|services?|hooks?)[\\/][^\\/]+\.(ts|tsx|js)$/i),
-      routes: pickBy(/app\.routes\.ts$|routing\.module\.ts$|[\\/]routes?\.(ts|tsx|js)$|[\\/]router[\\/]/i, 2),
-      forms: pickBy(/form[^\\/]*\.component\.ts$|[\\/]forms?[\\/]/i, 2),
-      styles: pickBy(/^src\/styles\.(scss|css)$|theme[^\\/]*\.(scss|css)$|tailwind\.config\.(js|ts)$|variables\.(scss|css)$/i, 3),
-      i18n: pickBy(/[\\/](i18n|locales?|assets\/i18n)[\\/][^\\/]+\.json$/i, 2),
-      env: pickBy(/environments?[\\/]environment[^\\/]*\.ts$/i, 2),
-      tests: pickBy(/\.spec\.ts$|\.test\.(ts|tsx)$/i, 2),
+      components: fe(/\.component\.(ts|html|scss)$|(^|\/)components?\/.*\.(tsx|jsx|vue|svelte)$/i, 4).filter((f) => !/\.(test|spec)\./i.test(f)),
+      pages: fe(/(^|\/)(pages?|views?|screens?)\/.*\.(ts|tsx|jsx|vue|svelte|html)$/i, 3),
+      services: fe(/\.service\.ts$|(^|\/)(api|services?|hooks?)\/[^/]+\.(ts|tsx|js)$|(^|\/)api\.(ts|js)$/i).filter((f) => !/(^|\/)types?\//i.test(f)),
+      routes: fe(/app\.routes\.ts$|routing\.module\.ts$|(^|\/)routes?\.(ts|tsx|js)$|(^|\/)router\//i, 2),
+      forms: fe(/form[^/]*\.component\.ts$|(^|\/)forms?\/|Form\.(tsx|jsx|vue|svelte)$/, 2),
+      styles: fe(/(^|\/)src\/(styles|index)\.(scss|css)$|theme[^/]*\.(scss|css)$|tailwind\.config\.(js|ts)$|variables\.(scss|css)$/i, 3),
+      i18n: fe(/(^|\/)(i18n|locales?)\/[^/]+\.json$/i, 2),
+      env: fe(/environments?\/environment[^/]*\.ts$/i, 2),
+      tests: fe(/\.spec\.ts$|\.test\.(ts|tsx|jsx)$/i, 2),
     },
   };
 }
@@ -319,10 +349,14 @@ function envVarNames(root) {
 // Facts for the code-quality skill: runnable gates per package, tools with their config, CI files.
 function qualityFacts(root, pkgs, pm) {
   const gates = [];
+  const rootGates = new Set();
   for (const p of pkgs) {
+    const isRoot = path.resolve(p.dir) === path.resolve(root);
     for (const g of GATE_SCRIPTS) {
+      if (!isRoot && rootGates.has(g.gate)) continue;
       // The npm-init stub ("no test specified") is not a real gate.
       const script = g.names.find((n) => p.scripts[n] && !/no test specified/i.test(p.scripts[n]));
+      if (script && isRoot) rootGates.add(g.gate);
       if (script) gates.push({ dir: rel(root, p.dir) || '.', gate: g.gate, command: (pm || 'npm') + (script === 'test' ? ' test' : ' run ' + script), runs: p.scripts[script] });
     }
   }
@@ -476,7 +510,12 @@ function detect(root, args) {
   const today = new Date().toISOString().slice(0, 10);
   const pm = packageManager(root);
   const testCmd = primary && primary.scripts.test ? (pm || 'npm') + ' test' : '';
-  const layers = sampleLayers(root);
+  const layers = sampleLayers(root, pkgs);
+  // A layer the folder does not have offers no samples, so frontend files are never mistaken for backend ones.
+  for (const side of ['frontend', 'backend']) {
+    if (found[side].present || (!found.frontend.present && !found.backend.present)) continue;
+    for (const k of Object.keys(layers[side])) layers[side][k] = [];
+  }
   const modes = skillModes(found);
   return {
     root: root.replace(/\\/g, '/'),
@@ -677,7 +716,7 @@ function mechanicalVars(d, overrides) {
       '- Deny: reading, editing or writing `.env*` (except `.env.example`), keys, `.npmrc`, `secrets/`, `credentials*`; writing connection strings or API tokens; `git push --force`, `reset --hard`, history rewrite, `--no-verify`; `rm -r*`, `Remove-Item -Recurse`, `dd`, `mkfs`; database drops and unfiltered mass deletes.',
       '- Ask: plain `rm`/`del`/`Remove-Item`, `git branch -D`, `git clean`, `git checkout --`, `git restore`, `git rm`, `git add -A`, stash drop, remote branch delete, `aws s3 rm`, filtered mass DB writes, DB shells, env dumps.',
       '- Scripts: `.claude/hooks/guard.js` (decision), `.claude/hooks/prompt-guard.js` (reminder), `.claude/hooks/activity-logger.js` (writes `docs/activity-log/`).',
-      '- Claude Code wiring: `.claude/settings.json` (permissions.deny / permissions.ask run before hooks). Copilot CLI wiring: `.github/hooks/agent-guard.json` (start `copilot` from the repo root).',
+      '- Claude Code wiring: `.claude/settings.json` (permissions.deny / permissions.ask run before hooks). Copilot CLI wiring: `.github/hooks/agent-guard.json` (start `copilot` from this folder).',
     ].join('\n'),
   }, overrides || {});
 }
@@ -712,7 +751,14 @@ function mirror(root, args) {
     const body = fs.readFileSync(path.join(rulesDir, f), 'utf8').replace(/^---[\s\S]*?---\s*/, '');
     const name = f.replace(/\.md$/i, '');
     const content = '---\napplyTo: "' + applyToFor(name) + '"\n---\n<!-- Generated from .claude/rules/' + f + ' by agent-scaffold. Edit the source, then re-run: scaffold.js mirror -->\n\n' + body;
-    writeTarget(root, '.github/instructions/' + name + '.instructions.md', content, args, results);
+    const target = '.github/instructions/' + name + '.instructions.md';
+    let own = false;
+    try {
+      own = fs.readFileSync(path.join(root, target), 'utf8').includes('<!-- Generated from .claude/rules/');
+    } catch (e) {
+      // Not there yet.
+    }
+    writeTarget(root, target, content, own ? Object.assign({}, args, { force: true }) : args, results);
   }
   return results;
 }
