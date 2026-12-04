@@ -149,11 +149,17 @@ function walk(root, opts) {
   return out;
 }
 
-// Resolve the repo root; prefer the git answer so the scaffold lands at the top level.
+// The target is the folder the user is in, never the git top level above it: .claude/ and .github/ belong to that folder.
 function resolveRoot(arg) {
-  const start = path.resolve(arg || '.');
-  const top = sh('git rev-parse --show-toplevel', start);
-  return top ? path.resolve(top) : start;
+  return path.resolve(arg || '.');
+}
+
+// Git top level when the target folder sits inside a bigger repository, else ''.
+function outerRepo(root) {
+  const top = sh('git rev-parse --show-toplevel', root);
+  if (!top) return '';
+  const same = path.resolve(top).toLowerCase() === path.resolve(root).toLowerCase();
+  return same ? '' : path.resolve(top).split(path.sep).join('/');
 }
 
 function detectKind(deps) {
@@ -476,6 +482,7 @@ function detect(root, args) {
     root: root.replace(/\\/g, '/'),
     projectName: primary ? primary.name : path.basename(root),
     kind,
+    outerRepo: outerRepo(root),
     skillModes: modes,
     layerSignals: { frontend: found.frontend.signals, backend: found.backend.signals },
     packageManager: pm,

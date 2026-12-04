@@ -11,7 +11,7 @@ Use this to answer "how do I keep the agent away from X" questions and to descri
 
 ## Checking it after a scaffold run
 
-- Restart the CLI in the repo root.
+- Restart the CLI in the folder that was scaffolded.
 - Claude Code: `/hooks` shows PreToolUse, UserPromptSubmit, PostToolUse; `/agents` shows git-reconciler; asking to read `.env` is denied and `rm` prompts.
-- Copilot CLI: start from the repo root, ask it to `git push --force` and confirm the hook denies. If it does not (upstream issues #2540 / #3874), use the `--deny-tool` flags listed in `.github/copilot-instructions.md`.
+- Copilot CLI: start from that same folder, ask it to `git push --force` and confirm the hook denies. If it does not (upstream issues #2540 / #3874), use the `--deny-tool` flags listed in `.github/copilot-instructions.md`.
 - Hooks run through `node`: no exec bit or shell needed, Windows and macOS behave the same.

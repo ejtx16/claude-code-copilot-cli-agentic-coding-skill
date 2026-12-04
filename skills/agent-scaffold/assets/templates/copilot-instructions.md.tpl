@@ -4,7 +4,7 @@
 
 ## Copilot specifics
 
-- Guard hooks: `.github/hooks/agent-guard.json` runs `.claude/hooks/guard.js` on `preToolUse` (deny secrets, force push, wipes; ask on deletes), `prompt-guard.js` on `sessionStart`, `activity-logger.js` on `postToolUse`. Start `copilot` from the repo root so the relative paths resolve.
+- Guard hooks: `.github/hooks/agent-guard.json` runs `.claude/hooks/guard.js` on `preToolUse` (deny secrets, force push, wipes; ask on deletes), `prompt-guard.js` on `sessionStart`, `activity-logger.js` on `postToolUse`. Start `copilot` from this folder (the one that holds `.github/` and `.claude/`) so the relative paths resolve.
 - Copilot has no repo-level deny list. For hard enforcement launch with flags, for example:
 
 ```bash
