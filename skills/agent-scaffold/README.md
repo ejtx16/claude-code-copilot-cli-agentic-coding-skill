@@ -50,7 +50,6 @@ You can change the last word:
 | `copilot` | sets up Copilot CLI only |
 | add `--dry-run` | only **shows** the list of files it would create; nothing is written |
 | add `--fast` | sets up the safety guard and writes draft notes in a few seconds, without reading your code. Run it again without `--fast` later to have the AI complete the notes. A brand-new project uses this mode automatically |
-| add `--with caveman` | also suggests the [caveman](https://github.com/JuliusBrussee/caveman) plugin for this project (it makes the AI answer in short, terse sentences). Nothing is installed for you: the AI tool offers it the next time someone opens the project |
 | add `--force` | replaces existing files instead of saving `.generated` copies (use with care) |
 
 **First time? Try a preview:** `/ai-kittle:agent-scaffold both --dry-run`

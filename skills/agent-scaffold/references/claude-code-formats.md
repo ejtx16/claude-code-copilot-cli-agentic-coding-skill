@@ -10,7 +10,6 @@
 | Hooks scripts | anywhere; convention `.claude/hooks/*.js` | Referenced from settings via `$CLAUDE_PROJECT_DIR` |
 | Skills | `.claude/skills/<name>/SKILL.md` | Frontmatter `name`, `description`; invocable as `/<name>` |
 | Sub-agents | `.claude/agents/<name>.md` | Frontmatter `name`, `description`, `tools`, optional `model` |
-| Plugins | `.claude-plugin/plugin.json` + `skills/ agents/ commands/ hooks/hooks.json` | Packaging is in `docs/plugin-packaging.md` at the plugin root; dev-load with `claude --plugin-dir <path>`, then `/reload-plugins` |
 
 ## settings.json permissions
 

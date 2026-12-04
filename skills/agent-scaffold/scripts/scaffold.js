@@ -8,10 +8,9 @@
  *   node scaffold.js agents  <repo> [--tools ...] [--force] [--dry-run]
  *   node scaffold.js mirror  <repo> [--force] [--dry-run]
  *   node scaffold.js fill    <template> <repo> [--vars KEY=value ...]
- *   node scaffold.js write   <repo> <relative-target> --from <file> [--force] [--dry-run]
  *   node scaffold.js report  <repo>
  *   node scaffold.js quality <repo>
- *   node scaffold.js init    <repo> [--tools ...] [--layers ...] [--with caveman]   (fast path, no analysis)
+ *   node scaffold.js init    <repo> [--tools ...] [--layers ...]   (fast path, no analysis)
  *   node scaffold.js starters <repo> [--layers frontend,backend]
  *
  * No-clobber rule: an existing target is never overwritten unless --force; the new
@@ -74,9 +73,7 @@ function parseArgs(argv) {
     if (a === '--force') out.force = true;
     else if (a === '--dry-run') out.dryRun = true;
     else if (a === '--tools') out.tools = argv[++i] || 'both';
-    else if (a === '--from') out.from = argv[++i] || '';
     else if (a === '--layers') out.layers = argv[++i] || '';
-    else if (a === '--with') out.with = argv[++i] || '';
     else if (a === '--vars') {
       while (argv[i + 1] && !argv[i + 1].startsWith('--')) {
         const parts = argv[++i].split('=');
@@ -304,7 +301,6 @@ function sampleLayers(root, pkgs) {
       dto: be(layer('dtos?|validators?|schemas?', 'dto|schema|validator'), 2),
       config: be(new RegExp('(^|/)config/[^/]+\\.' + SRC + '$', 'i'), 2),
       tests: be(new RegExp('\\.(test|spec)\\.' + SRC + '$|_test\\.' + SRC + '$|(^|/)test_[^/]+\\.py$', 'i'), 2),
-      graphql: be(/schema\.(js|ts|graphql)$|(^|\/)types?\/.*\.(js|ts|py|go|cs|java|php|rb|kt)$/i, 2),
     },
     frontend: {
       components: fe(/\.component\.(ts|html|scss)$|(^|\/)components?\/.*\.(tsx|jsx|vue|svelte)$/i, 4).filter((f) => !/\.(test|spec)\./i.test(f)),
@@ -573,54 +569,6 @@ function unionArray(a, b) {
   return out;
 }
 
-// Extra plugins a repo can opt into with --with <name>; declared in repo settings so each tool offers them, never installed here.
-const OPTIONAL_PLUGINS = {
-  caveman: { id: 'caveman@caveman', marketplace: 'caveman', source: { source: 'github', repo: 'JuliusBrussee/caveman' } },
-};
-
-function wantedPlugins(args) {
-  const names = String(args.with || '').split(',').map((n) => n.trim()).filter(Boolean);
-  for (const n of names) {
-    if (!OPTIONAL_PLUGINS[n]) throw new Error('unknown --with plugin: ' + n + '. Available: ' + Object.keys(OPTIONAL_PLUGINS).join(', '));
-  }
-  return names.map((n) => OPTIONAL_PLUGINS[n]);
-}
-
-function declarePlugins(settings, plugins) {
-  for (const p of plugins) {
-    settings.extraKnownMarketplaces = settings.extraKnownMarketplaces || {};
-    if (!settings.extraKnownMarketplaces[p.marketplace]) settings.extraKnownMarketplaces[p.marketplace] = { source: p.source };
-    settings.enabledPlugins = settings.enabledPlugins || {};
-    if (settings.enabledPlugins[p.id] === undefined) settings.enabledPlugins[p.id] = true;
-  }
-}
-
-// Copilot reads repo plugin defaults from .github/copilot/settings.json; merge, never replace.
-function mergeCopilotPlugins(root, args, results) {
-  const plugins = wantedPlugins(args);
-  if (!plugins.length) return;
-  const relPath = '.github/copilot/settings.json';
-  const abs = path.join(root, relPath);
-  const had = exists(abs);
-  const current = had ? readJson(abs) : {};
-  if (!current) {
-    results.push({ target: relPath, action: 'skipped', wroteTo: relPath, note: 'existing file is not valid JSON; add enabledPlugins by hand' });
-    return;
-  }
-  const merged = JSON.parse(JSON.stringify(current));
-  declarePlugins(merged, plugins);
-  const text = JSON.stringify(merged, null, 2) + '\n';
-  if (had && fs.readFileSync(abs, 'utf8') === text) {
-    results.push({ target: relPath, action: 'unchanged', wroteTo: relPath });
-    return;
-  }
-  if (!args.dryRun) {
-    fs.mkdirSync(path.dirname(abs), { recursive: true });
-    fs.writeFileSync(abs, text);
-  }
-  results.push({ target: relPath, action: (args.dryRun ? 'dry-run:' : '') + (had ? 'merged' : 'written'), wroteTo: relPath });
-}
-
 function mergeSettings(root, args, results) {
   const fragment = readJson(path.join(ASSETS, 'hooks', 'claude.settings.fragment.json'));
   const relPath = '.claude/settings.json';
@@ -640,7 +588,6 @@ function mergeSettings(root, args, results) {
   for (const key of ['deny', 'ask']) merged.permissions[key] = unionArray(merged.permissions[key], fragment.permissions[key]);
   merged.hooks = merged.hooks || {};
   for (const event of Object.keys(fragment.hooks)) merged.hooks[event] = unionArray(merged.hooks[event], fragment.hooks[event]);
-  declarePlugins(merged, wantedPlugins(args));
   const content = JSON.stringify(merged, null, 2) + '\n';
   const before = had ? fs.readFileSync(abs, 'utf8') : '';
   if (before === content) {
@@ -662,7 +609,6 @@ function hooks(root, args) {
     writeTarget(root, '.claude/hooks/' + f, fs.readFileSync(path.join(ASSETS, 'hooks', f), 'utf8'), args, results);
   }
   if (wantClaude) mergeSettings(root, args, results);
-  if (wantCopilot) mergeCopilotPlugins(root, args, results);
   if (wantCopilot) writeTarget(root, '.github/hooks/agent-guard.json', fs.readFileSync(path.join(ASSETS, 'hooks', 'copilot.hooks.json'), 'utf8'), args, results);
   const logDir = path.join(root, 'docs', 'activity-log');
   if (!exists(logDir)) {
@@ -810,14 +756,6 @@ function starters(root, args) {
   return results;
 }
 
-function write(root, relTarget, args) {
-  if (!args.from) throw new Error('write requires --from <file>');
-  if (!relTarget) throw new Error('write requires a relative target path');
-  const results = [];
-  writeTarget(root, relTarget, fs.readFileSync(path.resolve(args.from), 'utf8'), args, results);
-  return results;
-}
-
 function report(root, args) {
   const d = detect(root, Object.assign({}, args, { force: true }));
   const lines = ['# agent-scaffold report for ' + d.projectName + ' (' + d.kind + ')', ''];
@@ -851,8 +789,6 @@ function main() {
       process.stdout.write(JSON.stringify(mirror(resolveRoot(args._[1]), args), null, 2) + '\n');
     } else if (cmd === 'fill') {
       process.stdout.write(fill(args._[1], resolveRoot(args._[2]), args));
-    } else if (cmd === 'write') {
-      process.stdout.write(JSON.stringify(write(resolveRoot(args._[1]), args._[2], args), null, 2) + '\n');
     } else if (cmd === 'report') {
       process.stdout.write(report(resolveRoot(args._[1]), args) + '\n');
     } else if (cmd === 'init') {
@@ -862,7 +798,7 @@ function main() {
     } else if (cmd === 'quality') {
       process.stdout.write(JSON.stringify(quality(resolveRoot(args._[1])), null, 2) + '\n');
     } else {
-      process.stderr.write('usage: scaffold.js <detect|init|hooks|agents|mirror|fill|write|report|quality|starters> ... (see file header)\n');
+      process.stderr.write('usage: scaffold.js <detect|init|hooks|agents|mirror|fill|report|quality|starters> ... (see file header)\n');
       process.exit(1);
     }
   } catch (e) {

@@ -10,7 +10,6 @@
 | Skills | `.github/skills/`, `.claude/skills/`, `.agents/skills/` | Same `SKILL.md` format as Claude; one copy in `.claude/skills` serves both |
 | Custom agents | `.github/agents/<name>.agent.md` (also user-level `~/.copilot/agents/`) | `.claude/agents/` is read by the plugin loader too, but keep a Copilot-native file |
 | Hooks | `.github/hooks/*.json`; inline in `.github/copilot/settings.json`; user-level `~/.copilot/hooks/` | Repo hooks are version-controlled |
-| Plugins | `copilot plugin install <plugin>@<marketplace>` | Packaging is in `docs/plugin-packaging.md` at the plugin root; installs straight from a path, repo or URL still work but are deprecated |
 
 ## Hooks config
 
