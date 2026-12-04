@@ -15,6 +15,7 @@ A plugin for AI coding assistants (Claude Code and GitHub Copilot) that carries 
 - **Hook** - a script that runs automatically before/after the AI does something, so you can block or log risky actions.
 - **Sub-agent** - a specialized assistant for one job (here, fixing git conflicts) that the main AI can call in.
 - **AGENTS.md / CLAUDE.md** - plain-English project notes the AI reads before it touches your code.
+- **Instructions / rules** - smaller notes on one topic each (your tech stack, design patterns, business requirements). Claude Code reads them from `.claude/rules/`; Copilot reads the same content from `.github/instructions/`.
 
 ## Install (5 minutes)
 
