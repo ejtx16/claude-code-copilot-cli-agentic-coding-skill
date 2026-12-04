@@ -85,6 +85,7 @@ It shows the files it would create without changing anything. Say "go ahead" whe
 | --- | --- |
 | `claude` or `copilot` "is not recognized" / "command not found" | Close and reopen the terminal. Still failing? Redo Step 2. |
 | `npm` "is not recognized" | Node.js is missing. Redo Step 1. |
+| `Marketplace "ai-kit" already registered` | Not a problem: that step was already done on this computer. Skip it and run `copilot plugin install ai-kit@ai-kit`, or the commands under "Updating later" if the plugin is already installed. |
 | Plugin not in the list | Run the Step 3 commands again and read the last message they print. |
 | Permission error on Mac/Linux during `npm install -g` | Run the same command with `sudo` in front, or install Node with nvm: <https://github.com/nvm-sh/nvm> |
 | It does not react to your request | Restart the tool inside your project folder, then use the command instead: `/ai-kit:agent-scaffold both` (Claude Code). |
